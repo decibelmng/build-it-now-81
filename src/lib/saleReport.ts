@@ -12,6 +12,22 @@ export function isWarrantyActive(expiry: string | null | undefined, today = new 
   return new Date(expiry + "T00:00:00") >= t;
 }
 
+/** Collapse entries with the same date and same title into one line (costs summed, descriptions/contacts combined). */
+export function mergeDuplicateWork<T extends Record<string, any>>(logs: T[]): T[] {
+  const map = new Map<string, any>();
+  for (const l of logs) {
+    const key = `${l.completed_date || l.scheduled_date || ""}|${String(l.title || "").trim().toLowerCase()}`;
+    const ex = map.get(key);
+    if (!ex) { map.set(key, { ...l }); continue; }
+    if (l.cost != null) ex.cost = (Number(ex.cost) || 0) + Number(l.cost);
+    if (l.description && !String(ex.description || "").includes(l.description))
+      ex.description = ex.description ? `${ex.description}; ${l.description}` : l.description;
+    if (!ex.home_contacts && l.home_contacts) ex.home_contacts = l.home_contacts;
+    if (!ex.contact_name_snapshot && l.contact_name_snapshot) ex.contact_name_snapshot = l.contact_name_snapshot;
+  }
+  return [...map.values()];
+}
+
 const SCOPE_LABEL: Record<string, string> = { improvement: "Improvement", major_repair: "Major repair", routine: "Maintenance" };
 
 export async function generateSaleReport(propertyId: string, opts: { includeCosts: boolean; includeRoutine: boolean }) {
@@ -22,8 +38,8 @@ export async function generateSaleReport(propertyId: string, opts: { includeCost
         .select("title, description, category, scope, status, cost, completed_date, scheduled_date, contact_name_snapshot, home_contacts(name, company, phone, email)")
         .eq("property_id", propertyId).eq("status", "completed"),
       supabase.from("home_items")
-        .select("name, category, brand, model, install_date, warranty_expiry, status, is_active, is_registry_skeleton")
-        .eq("property_id", propertyId).eq("is_active", true).eq("is_registry_skeleton", false),
+        .select("name, category, item_type, brand, model, install_date, warranty_expiry, status, is_active, is_registry_skeleton")
+        .eq("property_id", propertyId).eq("is_active", true).eq("is_registry_skeleton", false).neq("item_type", "personal_item"),
       supabase.from("contractor_submissions")
         .select("contractor_company_name, contractor_contact_name, contractor_phone, contractor_email, service_date, service_description, warranty_info")
         .eq("property_id", propertyId).eq("status", "approved").not("warranty_info", "is", null),
@@ -33,8 +49,8 @@ export async function generateSaleReport(propertyId: string, opts: { includeCost
   if (lErr) throw lErr;
   if (iErr) throw iErr;
 
-  const work = (logs || [])
-    .filter((l: any) => opts.includeRoutine || l.scope !== "routine")
+  const work = mergeDuplicateWork((logs || [])
+    .filter((l: any) => opts.includeRoutine || l.scope !== "routine"))
     .sort((a: any, b: any) => (b.completed_date || b.scheduled_date || "").localeCompare(a.completed_date || a.scheduled_date || ""));
 
   const { default: jsPDF } = await import("jspdf");
