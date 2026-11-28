@@ -7,7 +7,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Download, FileText, DollarSign, Home, Receipt } from "lucide-react";
+import { Download, FileText, DollarSign, Home, Receipt, ShieldCheck } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { generateSaleReport } from "@/lib/saleReport";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import type { Tables } from "@/integrations/supabase/types";
@@ -35,7 +37,8 @@ const downloadCSV = (filename: string, headers: string[], rows: string[][]) => {
 const ExportReports = () => {
   const { user } = useAuth();
   const { toast } = useToast();
-  const { selectedPropertyId: selectedProperty } = useCurrentProperty();
+  const { selectedPropertyId: routePropertyId } = useCurrentProperty();
+  const [pickedPropertyId, setPickedPropertyId] = useState<string>("");
   const [exporting, setExporting] = useState<string | null>(null);
 
   const { data: properties = [] } = useQuery({
@@ -47,6 +50,8 @@ const ExportReports = () => {
     },
     enabled: !!user,
   });
+
+  const selectedProperty = routePropertyId || pickedPropertyId || properties[0]?.id || "";
 
   const exportMaintenanceHistory = async () => {
     setExporting("maintenance");
@@ -299,6 +304,32 @@ const ExportReports = () => {
     }
   };
 
+  const [includeCosts, setIncludeCosts] = useState(true);
+  const [includeRoutine, setIncludeRoutine] = useState(false);
+  const [saleReport, setSaleReport] = useState<{ blob: Blob; filename: string } | null>(null);
+
+  const buildSaleReport = async () => {
+    if (!selectedProperty) return;
+    setExporting("sale");
+    setSaleReport(null);
+    try {
+      setSaleReport(await generateSaleReport(selectedProperty, { includeCosts, includeRoutine }));
+    } catch (err: any) {
+      toast({ title: "Report failed", description: err.message, variant: "destructive" });
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  const downloadSaleReport = () => {
+    if (!saleReport) return;
+    const url = URL.createObjectURL(saleReport.blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = saleReport.filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  };
+
   const printReport = () => {
     window.print();
   };
@@ -339,9 +370,57 @@ const ExportReports = () => {
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-display text-2xl font-bold">Export & Reports</h2>
-          <p className="font-body text-sm text-muted-foreground">Download CSV reports for your records</p>
+          <p className="font-body text-sm text-muted-foreground">Download reports for your records</p>
         </div>
+        {!routePropertyId && properties.length > 1 && (
+          <div className="flex items-center gap-2">
+            <Label className="font-body text-sm">Home</Label>
+            <Select value={selectedProperty} onValueChange={(v) => { setPickedPropertyId(v); setSaleReport(null); }}>
+              <SelectTrigger className="w-56" aria-label="Choose home"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {properties.map((p) => <SelectItem key={p.id} value={p.id}>{getPropertyDisplayName(p)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
       </div>
+
+      {properties.length > 0 && selectedProperty && (
+        <Card className="mb-6 border-accent/40 bg-secondary/40">
+          <CardContent className="flex flex-col gap-4 p-6 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent/15">
+                <ShieldCheck className="h-6 w-6 text-accent" />
+              </div>
+              <div>
+                <h3 className="font-display text-lg font-semibold">Home History for Sale</h3>
+                <p className="font-body text-sm text-muted-foreground">
+                  A PDF for buyers: every improvement, who did it, and all warranties.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-5 font-body text-sm">
+                  <label className="flex items-center gap-2">
+                    <Switch checked={includeCosts} onCheckedChange={(v) => { setIncludeCosts(v); setSaleReport(null); }} aria-label="Show costs" />
+                    Show costs
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <Switch checked={includeRoutine} onCheckedChange={(v) => { setIncludeRoutine(v); setSaleReport(null); }} aria-label="Include routine maintenance" />
+                    Include routine maintenance
+                  </label>
+                </div>
+              </div>
+            </div>
+            {saleReport ? (
+              <Button onClick={downloadSaleReport} className="rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body">
+                <Download className="mr-2 h-4 w-4" /> Download PDF
+              </Button>
+            ) : (
+              <Button onClick={buildSaleReport} disabled={exporting === "sale"} className="rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body">
+                <FileText className="mr-2 h-4 w-4" /> {exporting === "sale" ? "Preparing..." : "Create report"}
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {properties.length === 0 ? (
         <Card className="border-dashed border-2 border-border/50">
