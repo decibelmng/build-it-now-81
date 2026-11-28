@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isWarrantyActive, mergeDuplicateWork } from "./saleReport";
+import { isWarrantyActive, mergeDuplicateWork, dedupeDocuments } from "./saleReport";
 
 describe("isWarrantyActive", () => {
   const today = new Date("2026-11-28T12:00:00");
@@ -18,5 +18,16 @@ describe("mergeDuplicateWork", () => {
     ]);
     expect(r).toHaveLength(2);
     expect(r[0].cost).toBe(150);
+  });
+});
+
+describe("dedupeDocuments", () => {
+  it("keeps one row per title + type", () => {
+    const r = dedupeDocuments([
+      { title: "Water heater receipt", category: "receipt" },
+      { title: "water heater receipt ", category: "receipt" },
+      { title: "Water heater receipt", category: "warranty" },
+    ]);
+    expect(r).toHaveLength(2);
   });
 });

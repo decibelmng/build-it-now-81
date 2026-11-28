@@ -28,6 +28,16 @@ export function mergeDuplicateWork<T extends Record<string, any>>(logs: T[]): T[
   return [...map.values()];
 }
 
+/** One row per document: same title (or file name) and category counts as a duplicate. */
+export function dedupeDocuments<T extends Record<string, any>>(docs: T[]): T[] {
+  const seen = new Map<string, T>();
+  for (const d of docs) {
+    const key = `${String(d.title || d.name || "").trim().toLowerCase()}|${d.category || ""}`;
+    if (!seen.has(key)) seen.set(key, d);
+  }
+  return [...seen.values()];
+}
+
 const SCOPE_LABEL: Record<string, string> = { improvement: "Improvement", major_repair: "Major repair", routine: "Maintenance" };
 
 export async function generateSaleReport(propertyId: string, opts: { includeCosts: boolean; includeRoutine: boolean }) {
@@ -146,11 +156,12 @@ export async function generateSaleReport(propertyId: string, opts: { includeCost
     after();
   }
 
+  const uniqueDocs = dedupeDocuments(docs || []);
   heading("Documents Available on Request");
   autoTable(doc, {
     startY: y, ...tableStyle,
     head: [["Document", "Type", "Date"]],
-    body: (docs || []).length ? (docs || []).map((d: any) => [d.title || d.name, String(d.category).replace(/_/g, " "), fmtDate(d.document_date || d.created_at?.slice(0, 10))])
+    body: uniqueDocs.length ? uniqueDocs.map((d: any) => [d.title || d.name, String(d.category).replace(/_/g, " "), fmtDate(d.document_date || d.created_at?.slice(0, 10))])
       : [[{ content: "No documents uploaded.", colSpan: 3 }]],
   });
 
