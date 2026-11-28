@@ -53,7 +53,8 @@ const ComponentBackfillCard = ({ propertyId, onNavigate }: ComponentBackfillCard
         .from("home_items")
         .select("id, name, category, item_type, data_completeness, last_updated_at")
         .eq("property_id", propertyId!)
-        .eq("item_type", "home_component");
+        .eq("item_type", "home_component")
+        .eq("status", "active");
       if (error) throw error;
       return data ?? [];
     },

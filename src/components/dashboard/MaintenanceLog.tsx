@@ -256,6 +256,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
         .eq("property_id", form.property_id)
         .eq("item_type", "home_component")
         .or("is_active.is.null,is_active.eq.true")
+        .eq("status", "active")
         .order("name");
       if (error) throw error;
       return data;

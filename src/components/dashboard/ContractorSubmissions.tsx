@@ -78,7 +78,8 @@ const ContractorSubmissions = () => {
         .from("home_items")
         .select("id, name, category, item_type, system_key")
         .eq("item_type", "home_component")
-        .or("is_active.is.null,is_active.eq.true");
+        .or("is_active.is.null,is_active.eq.true")
+        .eq("status", "active");
       if (error) throw error;
       return data || [];
     },
