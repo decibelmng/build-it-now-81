@@ -49,7 +49,7 @@ export async function generateSaleReport(propertyId: string, opts: { includeCost
         .eq("property_id", propertyId).eq("status", "completed"),
       supabase.from("home_items")
         .select("name, category, item_type, brand, model, install_date, warranty_expiry, status, is_active, is_registry_skeleton")
-        .eq("property_id", propertyId).eq("is_active", true).eq("is_registry_skeleton", false).neq("item_type", "personal_item"),
+        .eq("property_id", propertyId).eq("is_active", true).eq("is_registry_skeleton", false).neq("item_type", "personal_item").eq("status", "active"),
       supabase.from("contractor_submissions")
         .select("contractor_company_name, contractor_contact_name, contractor_phone, contractor_email, service_date, service_description, warranty_info")
         .eq("property_id", propertyId).eq("status", "approved").not("warranty_info", "is", null),

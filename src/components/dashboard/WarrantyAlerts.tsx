@@ -22,6 +22,7 @@ const WarrantyAlerts = ({ onNavigate }: WarrantyAlertsProps) => {
       const { data, error } = await supabase
         .from("home_items")
         .select("id, name, category, warranty_expiry")
+        .eq("status", "active")
         .not("warranty_expiry", "is", null)
         .lte("warranty_expiry", future.toISOString().split("T")[0])
         .order("warranty_expiry", { ascending: true });
