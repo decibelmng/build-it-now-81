@@ -95,12 +95,19 @@ const PropertyCards = ({ onNavigate }: { onNavigate?: (section: string) => void 
         city: form.city || null, state: form.state || null, zip: form.zip || null,
         property_type: form.property_type,
         residency_type: form.residency_type,
-        bedrooms: form.bedrooms ? parseInt(form.bedrooms) : null,
-        bathrooms: form.bathrooms ? parseFloat(form.bathrooms) : null,
-        sqft: form.sqft ? parseInt(form.sqft) : null,
-        year_built: form.year_built ? parseInt(form.year_built) : null,
+        bedrooms: form.bedrooms ? parseInt(String(form.bedrooms)) : null,
+        bathrooms: form.bathrooms ? parseFloat(String(form.bathrooms)) : null,
+        sqft: form.sqft ? parseInt(String(form.sqft)) : null,
+        year_built: form.year_built ? parseInt(String(form.year_built)) : null,
       };
-      const validation = validateForm(propertySchema, payload);
+      const str = (v: unknown) => (v === null || v === undefined || v === "" ? undefined : String(v));
+      const validation = validateForm(propertySchema, {
+        name: form.name, address: form.address,
+        city: form.city || undefined, state: form.state || undefined, zip: form.zip || undefined,
+        property_type: form.property_type, residency_type: form.residency_type,
+        bedrooms: str(form.bedrooms), bathrooms: str(form.bathrooms),
+        sqft: str(form.sqft), year_built: str(form.year_built),
+      });
       if (!validation.success) throw new Error(validation.error);
       const { error } = await supabase.from("properties").update(payload as any).eq("id", property.id);
       if (error) throw error;
