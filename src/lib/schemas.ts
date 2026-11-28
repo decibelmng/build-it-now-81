@@ -1,11 +1,15 @@
 import { z } from "zod";
 
+// Numeric form fields: accept a number (e.g. loaded from the database) or a typed string.
+const numStr = z.preprocess((v) => (typeof v === "number" ? String(v) : v), z.string());
+
+
 // ── Maintenance Log ──
 export const maintenanceLogSchema = z.object({
   title: z.string().min(1, "Title is required").max(200),
   description: z.string().max(5000).optional(),
   scheduled_date: z.string().optional(),
-  cost: z.string().refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 999999), {
+  cost: numStr.refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 999999), {
     message: "Cost must be between 0 and 999,999",
   }).optional(),
   category: z.string().optional(),
@@ -25,16 +29,16 @@ export const propertySchema = z.object({
   zip: z.string().max(20).optional(),
   property_type: z.enum(["single_family", "condo", "townhouse", "multi_family", "apartment", "other"]).optional(),
   residency_type: z.enum(["owned", "renting", "renting_out", "second_home"]).optional(),
-  bedrooms: z.string().refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 100), {
+  bedrooms: numStr.refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 100), {
     message: "Bedrooms must be 0-100",
   }).optional(),
-  bathrooms: z.string().refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 100), {
+  bathrooms: numStr.refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 100), {
     message: "Bathrooms must be 0-100",
   }).optional(),
-  sqft: z.string().refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 1 && Number(v) <= 100000), {
+  sqft: numStr.refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 1 && Number(v) <= 100000), {
     message: "Square footage must be 1-100,000",
   }).optional(),
-  year_built: z.string().refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 1800 && Number(v) <= 2030), {
+  year_built: numStr.refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 1800 && Number(v) <= 2030), {
     message: "Year built must be 1800-2030",
   }).optional(),
 });
@@ -99,7 +103,7 @@ export const homeItemSchema = z.object({
   expected_replacement: z.string().optional(),
   warranty_expiry: z.string().optional(),
   notes: z.string().max(2000).optional(),
-  estimated_value: z.string().refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 9999999), {
+  estimated_value: numStr.refine((v) => !v || (!isNaN(Number(v)) && Number(v) >= 0 && Number(v) <= 9999999), {
     message: "Value must be between 0 and 9,999,999",
   }).optional(),
 });
@@ -175,17 +179,17 @@ export const utilityAccountSchema = z.object({
   provider_name: z.string().min(1, "Provider name is required").max(200),
   account_number: z.string().max(100).optional().or(z.literal("")),
   policy_number: z.string().max(100).optional().or(z.literal("")),
-  current_balance: z.string().refine((v) => !v || !isNaN(Number(v)), { message: "Invalid balance" }).optional(),
+  current_balance: numStr.refine((v) => !v || !isNaN(Number(v)), { message: "Invalid balance" }).optional(),
   balance_as_of: z.string().optional(),
   vendor_url: urlOrEmpty,
   login_url: urlOrEmpty,
   username: z.string().max(200).optional().or(z.literal("")),
   email_on_account: z.string().email("Invalid email").optional().or(z.literal("")),
   password_hint: z.string().max(300).optional().or(z.literal("")),
-  budget_amount: z.string().refine((v) => !v || !isNaN(Number(v)), { message: "Invalid budget" }).optional(),
-  monthly_cost: z.string().refine((v) => !v || !isNaN(Number(v)), { message: "Invalid cost" }).optional(),
+  budget_amount: numStr.refine((v) => !v || !isNaN(Number(v)), { message: "Invalid budget" }).optional(),
+  monthly_cost: numStr.refine((v) => !v || !isNaN(Number(v)), { message: "Invalid cost" }).optional(),
   is_autopay: z.boolean().optional(),
-  due_day_of_month: z.string().refine((v) => !v || (Number(v) >= 1 && Number(v) <= 31), { message: "Day must be 1-31" }).optional(),
+  due_day_of_month: numStr.refine((v) => !v || (Number(v) >= 1 && Number(v) <= 31), { message: "Day must be 1-31" }).optional(),
   paid_via: z.enum(["direct", "escrow", "included_in_rent", "hoa_covered", "landlord_paid"]).optional(),
   is_income: z.boolean().optional(),
   contract_end_date: z.string().optional(),
