@@ -75,7 +75,7 @@ const vendorRoles = [
   { value: "other", label: "Other" },
 ];
 
-const emptyForm = { title: "", description: "", category: "general", property_id: "", cost: "", scheduled_date: "", contact_id: "", status: "pending", scope: "routine", expense_type: "repair", tax_notes: "" };
+const emptyForm = { title: "", description: "", category: "general", property_id: "", cost: "", scheduled_date: "", contact_id: "", status: "pending", scope: "routine", expense_type: "repair", tax_notes: "", completed_date: "" };
 
 const MaintenanceCostBar = () => {
   const { data: costBasis } = useCostBasisAggregated();
@@ -186,6 +186,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       scope: log.scope || "routine",
       expense_type: log.expense_type || "repair",
       tax_notes: log.tax_notes || "",
+      completed_date: log.completed_date || "",
     });
     setEditingId(log.id);
     // Load linked components from junction table
@@ -422,7 +423,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       if (image_url !== undefined) payload.image_url = image_url;
 
       if (form.status === "completed") {
-        if (!editingId) payload.completed_date = form.scheduled_date || new Date().toISOString().split("T")[0];
+        payload.completed_date = form.completed_date || form.scheduled_date || new Date().toISOString().split("T")[0];
       }
 
       let logId = editingId;
@@ -578,7 +579,10 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
   const updateStatus = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
       const update: Record<string, unknown> = { status };
-      if (status === "completed") update.completed_date = new Date().toISOString().split("T")[0];
+      if (status === "completed") {
+        const log = (logs as any[] | undefined)?.find((l) => l.id === id);
+        update.completed_date = log?.completed_date || log?.scheduled_date || new Date().toISOString().split("T")[0];
+      }
       const { error } = await supabase.from("maintenance_logs").update(update).eq("id", id);
       if (error) throw error;
     },
@@ -951,6 +955,14 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
               </div>
             )}
 
+            {form.status === "completed" && (
+              <div className="space-y-2">
+                <Label className="font-body">Date completed</Label>
+                <DateField value={form.completed_date} onChange={(v) => setForm({ ...form, completed_date: v, scheduled_date: v })} className="font-body" />
+                <p className="font-body text-xs text-muted-foreground">When the work actually happened.</p>
+              </div>
+            )}
+
             <Button type="submit" className="w-full rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body font-semibold" disabled={saveMutation.isPending || !form.property_id || (showNewVendor && !newVendor.name) || (showNewComponent && !newComponentName)}>
               {saveMutation.isPending ? "Saving..." : editingId ? "Save Changes" : "Add Entry"}
             </Button>
@@ -1079,7 +1091,12 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                             {log.home_contacts.name}{log.home_contacts.company ? ` · ${log.home_contacts.company}` : ""}
                           </p>
                         )}
-                        {log.scheduled_date && (
+                        {log.status === "completed" && log.completed_date && (
+                          <p className="mt-0.5 font-body text-xs text-muted-foreground">
+                            Completed: {format(new Date(log.completed_date + "T00:00:00"), "MMM d, yyyy")}
+                          </p>
+                        )}
+                        {log.scheduled_date && log.status !== "completed" && (
                           <p className="mt-0.5 font-body text-xs text-muted-foreground">
                             Scheduled: {format(new Date(log.scheduled_date), "MMM d, yyyy")}
                           </p>
