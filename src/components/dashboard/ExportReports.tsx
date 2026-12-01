@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Download, FileText, DollarSign, Home, Receipt, ShieldCheck } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { generateSaleReport } from "@/lib/saleReport";
+import { generateHomePackage } from "@/lib/homePackage";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import type { Tables } from "@/integrations/supabase/types";
@@ -321,6 +322,30 @@ const ExportReports = () => {
     }
   };
 
+  const [pkg, setPkg] = useState<{ blob: Blob; filename: string; fileCount: number; missingCount: number } | null>(null);
+  const buildPackage = async () => {
+    if (!selectedProperty) return;
+    setExporting("package");
+    setPkg(null);
+    try {
+      const r = await generateHomePackage(selectedProperty, { includeCosts, includeRoutine });
+      setPkg(r);
+      toast({ title: "Package ready", description: `${r.fileCount} files included${r.missingCount ? `, ${r.missingCount} could not be added` : ""}.` });
+    } catch (err: any) {
+      toast({ title: "Package failed", description: err.message, variant: "destructive" });
+    } finally {
+      setExporting(null);
+    }
+  };
+  const downloadPackage = () => {
+    if (!pkg) return;
+    const url = URL.createObjectURL(pkg.blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = pkg.filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+  };
+
   const downloadSaleReport = () => {
     if (!saleReport) return;
     const url = URL.createObjectURL(saleReport.blob);
@@ -375,7 +400,7 @@ const ExportReports = () => {
         {!routePropertyId && properties.length > 1 && (
           <div className="flex items-center gap-2">
             <Label className="font-body text-sm">Home</Label>
-            <Select value={selectedProperty} onValueChange={(v) => { setPickedPropertyId(v); setSaleReport(null); }}>
+            <Select value={selectedProperty} onValueChange={(v) => { setPickedPropertyId(v); setSaleReport(null); setPkg(null); }}>
               <SelectTrigger className="w-56" aria-label="Choose home"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {properties.map((p) => <SelectItem key={p.id} value={p.id}>{getPropertyDisplayName(p)}</SelectItem>)}
@@ -395,20 +420,21 @@ const ExportReports = () => {
               <div>
                 <h3 className="font-display text-lg font-semibold">Home History for Sale</h3>
                 <p className="font-body text-sm text-muted-foreground">
-                  A PDF for buyers: every improvement, who did it, and all warranties.
+                  A PDF for buyers: every improvement, who did it, and all warranties. The full package adds every receipt, photo and warranty paper in one zip.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-5 font-body text-sm">
                   <label className="flex items-center gap-2">
-                    <Switch checked={includeCosts} onCheckedChange={(v) => { setIncludeCosts(v); setSaleReport(null); }} aria-label="Show costs" />
+                    <Switch checked={includeCosts} onCheckedChange={(v) => { setIncludeCosts(v); setSaleReport(null); setPkg(null); }} aria-label="Show costs" />
                     Show costs
                   </label>
                   <label className="flex items-center gap-2">
-                    <Switch checked={includeRoutine} onCheckedChange={(v) => { setIncludeRoutine(v); setSaleReport(null); }} aria-label="Include routine maintenance" />
+                    <Switch checked={includeRoutine} onCheckedChange={(v) => { setIncludeRoutine(v); setSaleReport(null); setPkg(null); }} aria-label="Include routine maintenance" />
                     Include routine maintenance
                   </label>
                 </div>
               </div>
             </div>
+            <div className="flex flex-col gap-2">
             {saleReport ? (
               <Button onClick={downloadSaleReport} className="rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body">
                 <Download className="mr-2 h-4 w-4" /> Download PDF
@@ -418,6 +444,16 @@ const ExportReports = () => {
                 <FileText className="mr-2 h-4 w-4" /> {exporting === "sale" ? "Preparing..." : "Create report"}
               </Button>
             )}
+            {pkg ? (
+              <Button onClick={downloadPackage} variant="outline" className="rounded-full font-body">
+                <Download className="mr-2 h-4 w-4" /> Download full package
+              </Button>
+            ) : (
+              <Button onClick={buildPackage} disabled={exporting === "package"} variant="outline" className="rounded-full font-body">
+                <FileText className="mr-2 h-4 w-4" /> {exporting === "package" ? "Gathering files..." : "Create full package"}
+              </Button>
+            )}
+            </div>
           </CardContent>
         </Card>
       )}

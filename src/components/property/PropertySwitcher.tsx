@@ -97,6 +97,7 @@ const PropertySwitcher = ({ className }: PropertySwitcherProps) => {
             >
               <Check className={cn("mr-2 h-4 w-4", active ? "opacity-100" : "opacity-0")} />
               <span className="truncate">{getPropertyDisplayName(p)}</span>
+              {p.ownership_status === "sold" && <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">Sold</span>}
             </DropdownMenuItem>
           );
         })}

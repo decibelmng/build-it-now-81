@@ -910,6 +910,7 @@ export type Database = {
           mortgage_rate: number | null
           name: string
           original_loan_amount: number | null
+          ownership_status: string
           property_code: string | null
           property_type: string
           purchase_closing_costs: number | null
@@ -921,6 +922,8 @@ export type Database = {
           sale_date: string | null
           sale_price: number | null
           slug: string
+          sold_date: string | null
+          source_property_id: string | null
           sqft: number | null
           state: string | null
           updated_at: string
@@ -953,6 +956,7 @@ export type Database = {
           mortgage_rate?: number | null
           name: string
           original_loan_amount?: number | null
+          ownership_status?: string
           property_code?: string | null
           property_type?: string
           purchase_closing_costs?: number | null
@@ -964,6 +968,8 @@ export type Database = {
           sale_date?: string | null
           sale_price?: number | null
           slug: string
+          sold_date?: string | null
+          source_property_id?: string | null
           sqft?: number | null
           state?: string | null
           updated_at?: string
@@ -995,6 +1001,7 @@ export type Database = {
           mortgage_rate?: number | null
           name?: string
           original_loan_amount?: number | null
+          ownership_status?: string
           property_code?: string | null
           property_type?: string
           purchase_closing_costs?: number | null
@@ -1006,6 +1013,8 @@ export type Database = {
           sale_date?: string | null
           sale_price?: number | null
           slug?: string
+          sold_date?: string | null
+          source_property_id?: string | null
           sqft?: number | null
           state?: string | null
           updated_at?: string
@@ -1958,6 +1967,10 @@ export type Database = {
           property_count: number
           user_id: string
         }[]
+      }
+      create_sold_copy: {
+        Args: { p_property_id: string; p_seller: string }
+        Returns: string
       }
       delete_user_account: {
         Args: Record<PropertyKey, never>

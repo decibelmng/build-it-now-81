@@ -8,6 +8,27 @@
       "when": 1793122741829,
       "tag": "0000_fix_admin_list_users_persona_cast",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796145709919,
+      "tag": "0001_sold_copy_on_transfer",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796145738844,
+      "tag": "0002_sold_copy_personal_items_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796145770931,
+      "tag": "0003_sold_copy_bill_status_fix",
+      "breakpoints": true
     }
   ]
 }

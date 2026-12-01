@@ -131,6 +131,12 @@ const PropertyLayout = () => {
           {/* Sanctioned remount on property switch: forces a clean subtree so no
               stale local component state can leak from the previous property. */}
           <div key={property.id} className="mx-auto max-w-5xl px-3 py-4 sm:px-8 sm:py-8">
+            {property.ownership_status === "sold" && (
+              <div className="mb-4 rounded-lg border border-accent/40 bg-accent/10 px-4 py-3 font-body text-sm">
+                <span className="font-semibold">Sold{property.sold_date ? ` on ${new Date(property.sold_date + "T00:00:00").toLocaleDateString()}` : ""}.</span>{" "}
+                This is your private copy of the home's history. The buyer can't see it, and you can still add receipts or anything you forgot.
+              </div>
+            )}
             <Suspense fallback={<div className="p-8"><div className="h-8 w-48 rounded bg-muted animate-pulse mb-4" /><div className="h-64 rounded bg-muted animate-pulse" /></div>}>
               <Outlet />
             </Suspense>
