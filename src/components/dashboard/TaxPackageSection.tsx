@@ -14,6 +14,7 @@ import type { Tables } from "@/integrations/supabase/types";
 import TaxBackfillDialog from "./TaxBackfillDialog";
 import { useNavigate } from "react-router-dom";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
+import { generateTaxReport, generateTaxPackageZip, saveBlob } from "@/lib/taxReport";
 
 type Property = Tables<"properties">;
 
@@ -341,154 +342,39 @@ const TaxPackageSection = ({ property }: Props) => {
     toast({ title: "Tax package exported" });
   };
 
+  const [busy, setBusy] = useState<null | "pdf" | "zip">(null);
+  const reportInput = () => ({
+    property, taxYear, grid, officePct,
+    entered: { mortgageInterest: mortInt, realEstateTaxes: realTax, insurance: homeIns, notes },
+    fromPayments: { propertyTax: propertyTaxFromPayments, insurance: insuranceFromPayments },
+    deductibleGroups: new Set([...DEDUCTIBLE_GROUPS].filter((g) => !EXCLUDED_GROUPS.has(g))),
+    colors: {
+      primary: readHslVarAsHex("--primary", [36, 45, 65]),
+      accent: readHslVarAsHex("--accent", [245, 158, 11]),
+      muted: readHslVarAsHex("--muted", [235, 233, 225]),
+    },
+  });
+
   const exportTaxPackagePDF = async () => {
-    const { default: jsPDF } = await import("jspdf");
-    const autoTable = (await import("jspdf-autotable")).default;
+    setBusy("pdf");
+    try {
+      const r = await generateTaxReport(reportInput());
+      saveBlob(r.blob, r.filename);
+      toast({ title: "Tax report ready" });
+    } catch (e: any) {
+      toast({ title: "Couldn't create report", description: e?.message, variant: "destructive" });
+    } finally { setBusy(null); }
+  };
 
-    const primary = readHslVarAsHex("--primary", [36, 45, 65]);
-    const accent = readHslVarAsHex("--accent", [245, 158, 11]);
-    const muted = readHslVarAsHex("--muted", [235, 233, 225]);
-
-    const doc = new jsPDF({ unit: "pt", format: "letter" });
-    const pageW = doc.internal.pageSize.getWidth();
-    const pageH = doc.internal.pageSize.getHeight();
-
-    // Header band
-    doc.setFillColor(primary[0], primary[1], primary[2]);
-    doc.rect(0, 0, pageW, 90, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(20);
-    doc.text("HomeLog", 40, 34);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(14);
-    doc.text("Annual Tax Package", 40, 54);
-    doc.setFontSize(10);
-    doc.text(`${getPropertyDisplayName(property)}${property.address ? "  ·  " + property.address : ""}`, 40, 70);
-    doc.text(`Tax Year ${taxYear}  ·  Generated ${generatedOn}`, 40, 84);
-
-    let y = 118;
-    doc.setTextColor(30, 30, 30);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("Property Summary", 40, y);
-    y += 6;
-    autoTable(doc, {
-      startY: y,
-      theme: "plain",
-      styles: { fontSize: 10 },
-      body: [
-        ["Total sqft", sqft > 0 ? sqft.toLocaleString() : "—"],
-        ["Home office sqft", property.home_office_sqft != null ? String(property.home_office_sqft) : "—"],
-        ["Home office %", officePct != null ? `${officePct.toFixed(1)}%` : "—"],
-      ],
-    });
-    y = (doc as any).lastAutoTable.finalY + 20;
-
-    // Monthly grid
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text(`Monthly Utilities & Accounts — ${taxYear}`, 40, y);
-    y += 6;
-
-    const gridHead = [["Month", ...grid.cols.map((c) => `${c.provider_name || prettyService(c.service_type)}\n${prettyService(c.service_type)}`)]];
-    const gridBody: any[] = [];
-    if (!hasAnyPayments) {
-      gridBody.push([
-        {
-          content: `No payments logged for ${taxYear} — use Log a full year to backfill.`,
-          colSpan: 1 + grid.cols.length,
-          styles: { fontStyle: "italic", textColor: [120, 120, 120] },
-        },
-      ]);
-    }
-    for (let m = 0; m < 12; m++) {
-      gridBody.push([MONTHS[m], ...grid.cols.map((c) => (c.monthly[m] > 0 ? c.monthly[m].toFixed(2) : "—"))]);
-    }
-    const totalRow: any[] = [{ content: "Annual Total", styles: { fontStyle: "bold" } }];
-    grid.cols.forEach((c) => totalRow.push({ content: c.total.toFixed(2), styles: { fontStyle: "bold" } }));
-    gridBody.push(totalRow);
-    if (officePct != null) {
-      const dedRow: any[] = [{ content: `Deductible at ${officePct.toFixed(1)}%`, styles: { fillColor: [accent[0], accent[1], accent[2]], textColor: [30, 30, 30] } }];
-      grid.cols.forEach((c) => {
-        const val = DEDUCTIBLE_GROUPS.has(c.group) && !EXCLUDED_GROUPS.has(c.group)
-          ? ((c.total * officePct) / 100).toFixed(2)
-          : "—";
-        dedRow.push({ content: val, styles: { fillColor: [accent[0], accent[1], accent[2]], textColor: [30, 30, 30] } });
-      });
-      gridBody.push(dedRow);
-    }
-    autoTable(doc, {
-      startY: y,
-      head: gridHead,
-      body: gridBody,
-      styles: { fontSize: 8, cellPadding: 4 },
-      headStyles: { fillColor: [primary[0], primary[1], primary[2]], textColor: [255, 255, 255], fontSize: 8 },
-      alternateRowStyles: { fillColor: [muted[0], muted[1], muted[2]] },
-      columnStyles: { 0: { fontStyle: "bold", cellWidth: 50 } },
-    });
-    y = (doc as any).lastAutoTable.finalY + 20;
-
-    // Income + 1098
-    if (y > pageH - 200) { doc.addPage(); y = 60; }
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("Rental Income & Form 1098 / Schedule A", 40, y);
-    y += 6;
-    autoTable(doc, {
-      startY: y,
-      theme: "grid",
-      styles: { fontSize: 10 },
-      headStyles: { fillColor: [primary[0], primary[1], primary[2]], textColor: [255, 255, 255] },
-      head: [["Item", "Amount"]],
-      body: [
-        ["Rental income received", `$${grid.incomeTotal.toFixed(2)}`],
-        ["Mortgage interest", `$${Number(mortInt || 0).toFixed(2)}`],
-        ["Real estate taxes", `$${Number(realTax || 0).toFixed(2)}`],
-        ["Homeowners insurance", `$${Number(homeIns || 0).toFixed(2)}`],
-        ...(notes ? [["Notes", notes]] : []),
-      ],
-    });
-    y = (doc as any).lastAutoTable.finalY + 20;
-
-    // Capital improvements
-    if (y > pageH - 160) { doc.addPage(); y = 60; }
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
-    doc.text("Capital Improvements", 40, y);
-    y += 6;
-    let improvementTotal = 0;
-    const impRows = improvements.map((i: any) => {
-      const cost = Number(i.cost) || 0;
-      improvementTotal += cost;
-      return [i.completed_date ?? "", i.title ?? "", i.category ?? "", `$${cost.toFixed(2)}`];
-    });
-    autoTable(doc, {
-      startY: y,
-      head: [["Date", "Title", "Category", "Cost"]],
-      body: impRows.length ? impRows : [[{ content: "No capital improvements logged.", colSpan: 4, styles: { fontStyle: "italic", textColor: [120, 120, 120] } }]],
-      foot: [[
-        { content: "Total", colSpan: 3, styles: { fontStyle: "bold", halign: "right" } },
-        { content: `$${improvementTotal.toFixed(2)}`, styles: { fontStyle: "bold" } },
-      ]],
-      styles: { fontSize: 9 },
-      headStyles: { fillColor: [primary[0], primary[1], primary[2]], textColor: [255, 255, 255] },
-      footStyles: { fillColor: [muted[0], muted[1], muted[2]], textColor: [30, 30, 30] },
-    });
-
-    // Footer on every page
-    const pageCount = doc.getNumberOfPages();
-    for (let p = 1; p <= pageCount; p++) {
-      doc.setPage(p);
-      doc.setFontSize(8);
-      doc.setTextColor(120, 120, 120);
-      const footer1 = "Prepared with HomeLog — homelogapp.com · Informational only, not tax advice. Consult a tax professional.";
-      doc.text(footer1, pageW / 2, pageH - 24, { align: "center" });
-      doc.text(`Page ${p} of ${pageCount}`, pageW - 40, pageH - 12, { align: "right" });
-    }
-
-    doc.save(`homelog-tax-${propSlug}-${taxYear}.pdf`);
-    toast({ title: "Tax package PDF ready" });
+  const exportTaxPackageZip = async () => {
+    setBusy("zip");
+    try {
+      const r = await generateTaxPackageZip(reportInput());
+      saveBlob(r.blob, r.filename);
+      toast({ title: "Tax package ready", description: `${r.fileCount} documents included${r.missingCount ? `, ${r.missingCount} couldn't be added` : ""}.` });
+    } catch (e: any) {
+      toast({ title: "Couldn't create package", description: e?.message, variant: "destructive" });
+    } finally { setBusy(null); }
   };
 
   return (
@@ -524,10 +410,19 @@ const TaxPackageSection = ({ property }: Props) => {
                 <Download className="h-4 w-4 mr-2" /> CSV
               </Button>
               <Button
+                onClick={exportTaxPackageZip}
+                disabled={busy !== null}
+                variant="outline"
+                className="rounded-full font-body h-9"
+              >
+                <Download className="h-4 w-4 mr-2" /> {busy === "zip" ? "Packing…" : "Report + documents"}
+              </Button>
+              <Button
                 onClick={exportTaxPackagePDF}
+                disabled={busy !== null}
                 className="rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body h-9"
               >
-                <Download className="h-4 w-4 mr-2" /> PDF
+                <Download className="h-4 w-4 mr-2" /> {busy === "pdf" ? "Creating…" : "Tax report PDF"}
               </Button>
             </div>
           </div>
