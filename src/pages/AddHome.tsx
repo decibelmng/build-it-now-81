@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import IncomingTransfers from "@/components/property/IncomingTransfers";
 import OnboardingWizard from "@/components/dashboard/OnboardingWizard";
 
 const AddHome = () => {
@@ -22,6 +23,7 @@ const AddHome = () => {
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-3xl px-4 py-8 sm:px-8">
+        <IncomingTransfers />
         <OnboardingWizard onComplete={handleComplete} />
       </div>
     </div>

@@ -1,0 +1,1 @@
+GRANT EXECUTE ON FUNCTION public.accept_property_transfer(uuid) TO authenticated, service_role;

@@ -36,6 +36,13 @@
       "when": 1796146345223,
       "tag": "0004_buyer_file_access_sold_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796146481826,
+      "tag": "0005_transfer_accept_execute",
+      "breakpoints": true
     }
   ]
 }

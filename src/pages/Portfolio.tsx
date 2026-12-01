@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import { Home, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import IncomingTransfers from "@/components/property/IncomingTransfers";
 import { useReachableProperties } from "@/hooks/useCurrentProperty";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
 
@@ -25,6 +26,7 @@ const Portfolio = () => {
           </Button>
         </div>
 
+        <IncomingTransfers />
         {isLoading ? (
           <div className="h-24 rounded-lg bg-muted animate-pulse" />
         ) : properties.length === 0 ? (
