@@ -29,6 +29,13 @@
       "when": 1796145770931,
       "tag": "0003_sold_copy_bill_status_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796146345223,
+      "tag": "0004_buyer_file_access_sold_archive",
+      "breakpoints": true
     }
   ]
 }

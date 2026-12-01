@@ -87,18 +87,32 @@ const PropertySwitcher = ({ className }: PropertySwitcherProps) => {
             {properties.length === 0 ? "No properties yet" : "No matches"}
           </div>
         )}
-        {filtered.map((p) => {
-          const active = p.id === activePropertyId;
+        {[false, true].map((archivedGroup) => {
+          const group = filtered.filter((p) => !!p.archived_at === archivedGroup);
+          if (group.length === 0) return null;
           return (
-            <DropdownMenuItem
-              key={p.id}
-              onSelect={() => pickProperty((p as any).slug)}
-              className="font-body text-sm"
-            >
-              <Check className={cn("mr-2 h-4 w-4", active ? "opacity-100" : "opacity-0")} />
-              <span className="truncate">{getPropertyDisplayName(p)}</span>
-              {p.ownership_status === "sold" && <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">Sold</span>}
-            </DropdownMenuItem>
+            <div key={String(archivedGroup)}>
+              {archivedGroup && (
+                <>
+                  <DropdownMenuSeparator />
+                  <div className="px-2 py-1 font-body text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Sold archive</div>
+                </>
+              )}
+              {group.map((p) => {
+                const active = p.id === activePropertyId;
+                return (
+                  <DropdownMenuItem
+                    key={p.id}
+                    onSelect={() => pickProperty((p as any).slug)}
+                    className={cn("font-body text-sm", archivedGroup && "text-muted-foreground")}
+                  >
+                    <Check className={cn("mr-2 h-4 w-4", active ? "opacity-100" : "opacity-0")} />
+                    <span className="truncate">{getPropertyDisplayName(p)}</span>
+                    {p.ownership_status === "sold" && <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">Sold</span>}
+                  </DropdownMenuItem>
+                );
+              })}
+            </div>
           );
         })}
         <DropdownMenuSeparator />

@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
 import { LAST_SLUG_KEY, replaceSlugInPath } from "@/lib/propertyRoutes";
 
-export type PropertyLite = { id: string; name: string; slug?: string | null; created_at?: string | null; ownership_status?: string | null; sold_date?: string | null };
+export type PropertyLite = { id: string; name: string; slug?: string | null; created_at?: string | null; ownership_status?: string | null; sold_date?: string | null; archived_at?: string | null };
 
 type Ctx = {
   properties: PropertyLite[];
@@ -130,7 +130,7 @@ export function useReachableProperties() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("properties")
-        .select("id, name, slug, created_at, ownership_status, sold_date")
+        .select("id, name, slug, created_at, ownership_status, sold_date, archived_at")
         .order("created_at", { ascending: true });
       if (error) throw error;
       return (data ?? []) as PropertyLite[];

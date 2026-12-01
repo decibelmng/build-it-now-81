@@ -890,6 +890,7 @@ export type Database = {
         Row: {
           address: string
           agent_commissions: number | null
+          archived_at: string | null
           bathrooms: number | null
           bedrooms: number | null
           city: string | null
@@ -936,6 +937,7 @@ export type Database = {
         Insert: {
           address: string
           agent_commissions?: number | null
+          archived_at?: string | null
           bathrooms?: number | null
           bedrooms?: number | null
           city?: string | null
@@ -981,6 +983,7 @@ export type Database = {
         Update: {
           address?: string
           agent_commissions?: number | null
+          archived_at?: string | null
           bathrooms?: number | null
           bedrooms?: number | null
           city?: string | null
@@ -1156,10 +1159,12 @@ export type Database = {
       }
       property_transfers: {
         Row: {
+          accepted_at: string | null
           created_at: string
           from_user_id: string
           id: string
           property_id: string
+          sold_copy_property_id: string | null
           status: string
           to_email: string
           to_user_id: string | null
@@ -1167,20 +1172,24 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          accepted_at?: string | null
           created_at?: string
           from_user_id: string
           id?: string
           property_id: string
+          sold_copy_property_id?: string | null
           status?: string
           to_email: string
           to_user_id?: string | null
           updated_at?: string
         }
         Update: {
+          accepted_at?: string | null
           created_at?: string
           from_user_id?: string
           id?: string
           property_id?: string
+          sold_copy_property_id?: string | null
           status?: string
           to_email?: string
           to_user_id?: string | null
@@ -1968,6 +1977,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      can_read_home_file: { Args: { p_name: string }; Returns: boolean }
       create_sold_copy: {
         Args: { p_property_id: string; p_seller: string }
         Returns: string
@@ -1997,6 +2007,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      home_file_used_by_others: { Args: { p_name: string }; Returns: boolean }
       normalize_company_name: { Args: { p_name: string }; Returns: string }
       normalize_phone: { Args: { p_phone: string }; Returns: string }
       redeem_beta_code: { Args: { p_code: string }; Returns: Json }
