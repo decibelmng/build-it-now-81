@@ -25,6 +25,7 @@ export type Database = {
           note: string | null
           times_used: number
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           code: string
@@ -54,6 +55,7 @@ export type Database = {
           redeemed_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           code_id: string
           id?: string
@@ -88,6 +90,7 @@ export type Database = {
           token: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at?: string | null
@@ -158,6 +161,7 @@ export type Database = {
           system_key: string | null
           warranty_info: string | null
         }
+        ComputedFields: never
         Insert: {
           access_link_id: string
           add_to_contacts?: boolean
@@ -260,6 +264,7 @@ export type Database = {
           uploaded_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           contact_id?: string | null
@@ -385,6 +390,7 @@ export type Database = {
           user_id: string
           website_url: string | null
         }
+        ComputedFields: never
         Insert: {
           company?: string | null
           created_at?: string
@@ -454,6 +460,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           file_name: string
@@ -515,6 +522,7 @@ export type Database = {
           user_id: string
           warranty_expiry: string | null
         }
+        ComputedFields: never
         Insert: {
           brand?: string | null
           category?: string
@@ -631,6 +639,7 @@ export type Database = {
           user_id: string
           value: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string
@@ -682,6 +691,7 @@ export type Database = {
           id: string
           log_id: string
         }
+        ComputedFields: never
         Insert: {
           component_id: string
           created_at?: string | null
@@ -739,6 +749,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           completed_date?: string | null
@@ -850,6 +861,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -917,6 +929,7 @@ export type Database = {
           year_built: number | null
           zip: string | null
         }
+        ComputedFields: never
         Insert: {
           address: string
           agent_commissions?: number | null
@@ -1023,6 +1036,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1082,6 +1096,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           homeowners_insurance?: number | null
@@ -1141,6 +1156,7 @@ export type Database = {
           to_user_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           from_user_id: string
@@ -1220,6 +1236,7 @@ export type Database = {
           username: string | null
           vendor_url: string | null
         }
+        ComputedFields: never
         Insert: {
           account_group?: string
           account_number?: string | null
@@ -1326,6 +1343,7 @@ export type Database = {
           valuation_type: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           document_id?: string | null
@@ -1400,6 +1418,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           category?: string
@@ -1485,6 +1504,7 @@ export type Database = {
           state: string | null
           times_saved: number
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           display_name: string
@@ -1522,6 +1542,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1547,6 +1568,7 @@ export type Database = {
           user_id: string
           utility_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string | null
@@ -1625,6 +1647,7 @@ export type Database = {
           total_repairs: number | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
       home_contacts_shared: {
@@ -1644,6 +1667,7 @@ export type Database = {
           user_id: string | null
           website_url: string | null
         }
+        ComputedFields: never
         Insert: {
           company?: string | null
           created_at?: string | null
@@ -1724,6 +1748,7 @@ export type Database = {
           valuation_count: number | null
           value_last_updated: string | null
         }
+        ComputedFields: never
         Insert: {
           address?: string | null
           appreciation?: never
@@ -1804,6 +1829,7 @@ export type Database = {
           user_id: string | null
           vendor_url: string | null
         }
+        ComputedFields: never
         Insert: {
           account_group?: string | null
           account_number_masked?: never
@@ -1896,7 +1922,7 @@ export type Database = {
         Args: { p_transfer_id: string }
         Returns: undefined
       }
-      admin_get_stats: { Args: never; Returns: Json }
+      admin_get_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_list_properties: {
         Args: { p_search?: string }
         Returns: {
@@ -1910,7 +1936,7 @@ export type Database = {
         }[]
       }
       admin_list_shares: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           id: string
@@ -1933,7 +1959,10 @@ export type Database = {
           user_id: string
         }[]
       }
-      delete_user_account: { Args: never; Returns: undefined }
+      delete_user_account: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       extract_house_number: { Args: { addr: string }; Returns: string }
       generate_property_slug: {
         Args: { p_address: string; p_city: string; p_property_id: string }
