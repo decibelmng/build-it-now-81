@@ -370,7 +370,7 @@ const ExportReports = () => {
               <div>
                 <h3 className="font-display text-lg font-semibold">Home History for Sale</h3>
                 <p className="font-body text-sm text-muted-foreground">
-                  One PDF for buyers with every improvement, the major systems, contractors and all matching receipts. Sale price, deed, appraisals, mortgage, insurance and tax records are never included.
+                  One PDF for buyers with every improvement, the major systems, contractors and all matching receipts. Sale price, deed, appraisals, inspection reports, mortgage, insurance and tax records are never included.
                 </p>
               </div>
             </div>

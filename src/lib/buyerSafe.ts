@@ -7,12 +7,13 @@ import { extractStoragePath } from "@/lib/storageUrls";
 export const EXCLUDED_DOC_CATEGORIES = new Set([
   "deed_title", "deed", "closing_documents", "appraisal", "tax_records", "tax_assessment", "mortgage_lien", "mortgage",
   "mortgage_statement", "property_tax_bill", "utility_bill", "insurance_policy", "supplemental_insurance", "insurance_claim",
-  "insurance", "purchase_price",
+  "insurance", "purchase_price", "home_inspection", "inspection", "pest_inspection", "well_septic_inspection",
+  "pool_inspection", "code_compliance", "survey_plat",
 ]);
 
 export const ALLOWED_UNATTACHED_CATEGORIES = new Set([
   "permits", "permit", "warranty", "warranty_card", "home_warranty", "appliance_manual", "system_manual", "manual",
-  "home_inspection", "inspection", "architectural_plans", "renovation_plans", "as_built_drawings", "landscaping_plans",
+  "architectural_plans", "renovation_plans", "as_built_drawings", "landscaping_plans",
   "improvement_receipt", "contractor_invoice", "maintenance_receipt", "receipt", "invoice",
 ]);
 

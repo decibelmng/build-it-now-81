@@ -8,9 +8,22 @@ describe("document category filter", () => {
   });
   it("allows only listed categories when not attached to an entry", () => {
     expect(isAllowedUnattachedCategory("permit")).toBe(true);
-    expect(isAllowedUnattachedCategory("home_inspection")).toBe(true);
+    expect(isAllowedUnattachedCategory("home_inspection")).toBe(false);
     expect(isAllowedUnattachedCategory("other")).toBe(false);
     expect(isAllowedUnattachedCategory("deed_title")).toBe(false);
+  });
+});
+
+describe("inspection reports", () => {
+  it("are excluded categories", () => {
+    expect(isExcludedCategory("home_inspection")).toBe(true);
+  });
+  it("never reach PDF receipts or the zip, even attached to an included entry", () => {
+    const r = selectBuyerFiles([
+      { file_path: "insp.pdf", category: "home_inspection", maintenance_log_id: "L1" },
+      { file_path: "insp2.pdf", category: "home_inspection" },
+    ], [{ id: "L1" }], new Set(["L1"]));
+    expect([...r.receipts, ...r.unattached]).toHaveLength(0);
   });
 });
 
