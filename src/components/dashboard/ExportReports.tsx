@@ -7,9 +7,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Download, FileText, DollarSign, Home, Receipt, ShieldCheck } from "lucide-react";
+import { Download, FileText, DollarSign, Home, Receipt, ShieldCheck, Calculator } from "lucide-react";
 import BuyerPacketDialog from "@/components/dashboard/BuyerPacketDialog";
 import { useToast } from "@/hooks/use-toast";
+import { useBasisReportExport } from "@/hooks/useBasisReportExport";
 import { format } from "date-fns";
 import type { Tables } from "@/integrations/supabase/types";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
@@ -303,6 +304,7 @@ const ExportReports = () => {
     }
   };
 
+  const basis = useBasisReportExport();
   const [packetMode, setPacketMode] = useState<"pdf" | "zip" | null>(null);
 
   const printReport = () => {
@@ -334,7 +336,7 @@ const ExportReports = () => {
     {
       id: "taxpkg",
       title: "Tax Package (CSV)",
-      description: `Full ${new Date().getFullYear() - 1} tax package: monthly utilities grid, deductibles, 1098 items, and improvements`,
+      description: "Spreadsheet version of your tax data",
       icon: Receipt,
       action: exportTaxPackage,
     },
@@ -380,6 +382,32 @@ const ExportReports = () => {
               </Button>
               <Button onClick={() => setPacketMode("zip")} variant="outline" className="rounded-full font-body">
                 <Download className="mr-2 h-4 w-4" /> Create buyer packet + receipts (ZIP)
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {properties.length > 0 && selectedProperty && (
+        <Card className="mb-6 border-accent/40 bg-secondary/40">
+          <CardContent className="flex flex-col gap-4 p-6 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent/15">
+                <Calculator className="h-6 w-6 text-accent" />
+              </div>
+              <div>
+                <h3 className="font-display text-lg font-semibold">Cost Basis & Sale Report</h3>
+                <p className="font-body text-sm text-muted-foreground">
+                  For you and your tax preparer: purchase, every capital improvement with its receipt, repairs kept separate, and your gain on sale. Includes prices — do not share with buyers.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col gap-2">
+              <Button onClick={() => basis.run(selectedProperty, "pdf")} disabled={!!basis.busy} className="rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body">
+                <FileText className="mr-2 h-4 w-4" /> {basis.busy === "pdf" ? "Creating..." : "Create report (PDF)"}
+              </Button>
+              <Button onClick={() => basis.run(selectedProperty, "zip")} disabled={!!basis.busy} variant="outline" className="rounded-full font-body">
+                <Download className="mr-2 h-4 w-4" /> {basis.busy === "zip" ? "Creating..." : "Report + receipts (ZIP)"}
               </Button>
             </div>
           </CardContent>

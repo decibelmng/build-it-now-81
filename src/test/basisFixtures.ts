@@ -1,0 +1,20 @@
+export const fixtureLogs = [
+  { id: "a", title: "New roof", category: "roofing", scope: "improvement", status: "completed", expense_type: "capital_improvement", cost: 12000, completed_date: "2022-05-01", scheduled_date: null, contact_id: "c1", contact_name_snapshot: null, image_url: null, system_key: null, buyer_note: "Architectural shingles", include_in_buyer_packet: null, description: "Full tear-off", tax_notes: "Basis", paid_with: "credit_card", paid_with_last4: "1234" },
+  { id: "b", title: "Kitchen remodel", category: "kitchen", scope: "improvement", status: "completed", expense_type: null, cost: 30000, completed_date: "2023-02-01", scheduled_date: null, contact_id: null, contact_name_snapshot: "Acme", image_url: null, system_key: null, buyer_note: null, include_in_buyer_packet: null, description: "Quote pending for trim", tax_notes: null, paid_with: "check", paid_with_last4: null },
+  { id: "c", title: "Fix leak", category: "plumbing", scope: "routine", status: "completed", expense_type: "repair", cost: 300, completed_date: "2023-03-01", scheduled_date: null, contact_id: null, contact_name_snapshot: null, image_url: null, system_key: null, buyer_note: null, include_in_buyer_packet: null, description: null, tax_notes: null, paid_with: "cash", paid_with_last4: null },
+  { id: "d", title: "Cabinet hardware", category: "kitchen", scope: "major_repair", status: "completed", expense_type: null, cost: 0, completed_date: "2023-02-01", scheduled_date: null, contact_id: null, contact_name_snapshot: null, image_url: null, system_key: null, buyer_note: null, include_in_buyer_packet: null, description: null, tax_notes: null, paid_with: "unknown", paid_with_last4: null },
+  { id: "e", title: "Routine service", category: "hvac", scope: "routine", status: "completed", expense_type: null, cost: 150, completed_date: "2024-01-01", scheduled_date: null, contact_id: null, contact_name_snapshot: null, image_url: null, system_key: null, buyer_note: null, include_in_buyer_packet: null, description: null, tax_notes: null, paid_with: "cash", paid_with_last4: null },
+  { id: "f", title: "Deck", category: "outdoor", scope: "improvement", status: "completed", expense_type: "capital_improvement", cost: 8000, completed_date: "2027-01-01", scheduled_date: null, contact_id: null, contact_name_snapshot: null, image_url: null, system_key: null, buyer_note: null, include_in_buyer_packet: null, description: null, tax_notes: null, paid_with: "cash", paid_with_last4: null },
+];
+export const fixtureDocs = [
+  { id: "1", file_name: "roof.txt", file_path: "u/roof.txt", category: "improvement_receipt", maintenance_log_id: "a" },
+  { id: "2", file_name: "shared.txt", file_path: "u/shared.txt", category: "receipt", maintenance_log_id: "b" },
+  { id: "3", file_name: "shared.txt", file_path: "u/shared.txt", category: "receipt", maintenance_log_id: "d" },
+  { id: "4", file_name: "kitchen-inspection.txt", file_path: "u/insp.txt", category: "home_inspection", maintenance_log_id: "b" },
+  { id: "5", file_name: "appraisal.txt", file_path: "u/appr.txt", category: "appraisal", maintenance_log_id: null },
+  { id: "6", file_name: "inspection.txt", file_path: "u/insp2.txt", category: "inspection", maintenance_log_id: null },
+  { id: "7", file_name: "closing.txt", file_path: "u/closing.txt", category: "closing_documents", maintenance_log_id: null },
+  { id: "8", file_name: "manual.txt", file_path: "u/manual.txt", category: "appliance_manual", maintenance_log_id: null },
+];
+export const fixtureProperty = { id: "p", slug: "test-home", name: "Test", address: "1 Main St", city: "Town", state: "NC", zip: "27000", purchase_price: 400000, purchase_closing_costs: 5000, purchase_date: "2020-01-01", sale_price: 600000, sale_date: "2026-06-01", sale_closing_costs: 4000, agent_commissions: 30000, residency_type: "owned" };
+export const fixtureContacts = [{ id: "c1", name: "Bob", company: "Top Roofing", phone: "555-1111", email: "b@x.com", role: "contractor", is_archived: false, is_preferred: false }];

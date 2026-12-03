@@ -22,3 +22,8 @@
 - PDF front is jsPDF, receipts appended with pdf-lib in `src/lib/buyerPacket.ts`; register numbers `#NN` come from `numberRegister` and are reused by the zip and CSV; why: PDF, file names and CSV must agree.
 - Buyer exports never select `description`, `tax_notes`, `paid_with*`, contact `notes` or any price/valuation column; buyers see `maintenance_logs.buyer_note`; `include_in_buyer_packet` null = completed and not routine.
 - Storage downloads for exports go through `downloadFile`, which falls back across buckets; why: some older attached files live in property-documents.
+
+## Cost Basis Report
+- Owner/tax-preparer report lives in `src/lib/basisReport.ts` (includes prices, paid-with, tax notes; never uses buyerSafe filters); basis = `expense_type='capital_improvement'`, else scope improvement/major_repair; why: one rule for basis vs. not-in-basis.
+- Appraisals and inspections are never embedded in any appendix, only listed by name; why: they are not basis evidence.
+- Receipt appendix machinery (loading, bands, two-pass pages, links, footer) is shared in `src/lib/pdfReceipts.ts` for every report PDF; why: buyer packet and basis report must behave the same.

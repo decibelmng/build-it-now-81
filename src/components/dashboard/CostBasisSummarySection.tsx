@@ -1,12 +1,15 @@
 import { useCostBasisForProperty } from "@/hooks/useCostBasisSummary";
 import { Card, CardContent } from "@/components/ui/card";
-import { TrendingUp } from "lucide-react";
+import { TrendingUp, FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useBasisReportExport } from "@/hooks/useBasisReportExport";
 
 const fmt = (n: number | null | undefined) =>
   n != null ? `$${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}` : "$0";
 
 const CostBasisSummarySection = ({ propertyId }: { propertyId: string }) => {
   const { data: summary } = useCostBasisForProperty(propertyId);
+  const basisExport = useBasisReportExport();
 
   if (!summary || !summary.purchase_price) return null;
 
@@ -30,6 +33,9 @@ const CostBasisSummarySection = ({ propertyId }: { propertyId: string }) => {
         <div className="flex items-center gap-2 mb-4">
           <TrendingUp className="h-4 w-4 text-accent" />
           <h3 className="font-display text-base font-semibold">Cost Basis Summary</h3>
+          <Button size="sm" variant="outline" className="ml-auto rounded-full font-body" disabled={!!basisExport.busy} onClick={() => basisExport.run(propertyId, "pdf")}>
+            <FileText className="mr-1.5 h-3.5 w-3.5" /> {basisExport.busy ? "Creating..." : "Download basis report"}
+          </Button>
         </div>
 
         {/* Stacked bar */}
