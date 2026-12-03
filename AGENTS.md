@@ -7,3 +7,12 @@
 
 ## Tax report
 - Annual Tax Report PDF/zip lives in `src/lib/taxReport.ts`; tax math (basis, sale exclusion, 27.5-yr depreciation, reconcile) is pure in `src/lib/taxMath.ts` with tests; why: keeps rules testable apart from PDF layout.
+
+## Maintenance log
+- Selects in Add/Edit dialogs never fall back to the first option; unknown stored values show as "(legacy) <value>" via `withLegacyOption` in `src/lib/maintenanceRules.ts`; why: silent category overwrites.
+- Completion dates are never guessed (no created_at/today fallback): pre-fill from scheduled date or require the user to pick; why: wrong dates corrupt cost basis.
+- Splitting entries runs in the `split_maintenance_log` RPC (one transaction, copies document rows per new entry, deletes original last); why: original must survive any failure.
+- Recurring entries come from `maintenance_recurring_series` + `generate_recurring_entries`/`catch_up_recurring_entries` (run on log page load, no cron); a DB check forbids capital_improvement on recurring rows; why: event-driven, and they count only as repairs.
+- `paid_with_last4` stores the last 4 digits only (DB check); why: never store card numbers.
+- New contacts default to not shared with the directory (DB default false); why: sharing must be opt-in.
+- Session timeout fires `homelog:session-expiring`; open dialogs save drafts to sessionStorage (`src/lib/formDraft.ts`) and restore per property after sign-in.
