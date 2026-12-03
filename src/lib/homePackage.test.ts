@@ -12,7 +12,7 @@ describe("uniquePath", () => {
 
 describe("bucketForDocument", () => {
   it("uses the work-photo storage for files tied to a log entry", () => {
-    expect(bucketForDocument({ maintenance_log_id: "x" })).toBe("maintenance-photos");
-    expect(bucketForDocument({})).toBe("property-documents");
+    expect(bucketForDocument({ file_path: "", maintenance_log_id: "x" })).toBe("maintenance-photos");
+    expect(bucketForDocument({ file_path: "" })).toBe("property-documents");
   });
 });

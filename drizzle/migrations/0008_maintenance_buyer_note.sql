@@ -1,0 +1,1 @@
+ALTER TABLE public.maintenance_logs ADD COLUMN IF NOT EXISTS buyer_note text NULL, ADD COLUMN IF NOT EXISTS include_in_buyer_packet boolean NULL;

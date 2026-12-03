@@ -41,7 +41,7 @@ export function dedupeDocuments<T extends Record<string, any>>(docs: T[]): T[] {
 const SCOPE_LABEL: Record<string, string> = { improvement: "Improvement", major_repair: "Major repair", routine: "Maintenance" };
 
 export async function generateSaleReport(propertyId: string, opts: { includeCosts: boolean; includeRoutine: boolean }) {
-  const [{ data: property, error: pErr }, { data: logs, error: lErr }, { data: items, error: iErr }, { data: subs }, { data: docs }] =
+  const [{ data: property, error: pErr }, { data: logs, error: lErr }, { data: items, error: iErr }, { data: subs }] =
     await Promise.all([
       supabase.from("properties").select("*").eq("id", propertyId).single(),
       supabase.from("maintenance_logs")
@@ -53,7 +53,6 @@ export async function generateSaleReport(propertyId: string, opts: { includeCost
       supabase.from("contractor_submissions")
         .select("contractor_company_name, contractor_contact_name, contractor_phone, contractor_email, service_date, service_description, warranty_info")
         .eq("property_id", propertyId).eq("status", "approved").not("warranty_info", "is", null),
-      supabase.from("documents").select("title, name, category, document_date, created_at").eq("property_id", propertyId),
     ]);
   if (pErr || !property) throw pErr || new Error("Home not found");
   if (lErr) throw lErr;
@@ -113,7 +112,7 @@ export async function generateSaleReport(propertyId: string, opts: { includeCost
     head: [["Date", "Project", "Type", "Done by", ...(opts.includeCosts ? ["Cost"] : [])]],
     body: work.length ? work.map((l: any) => [
       fmtDate(l.completed_date || l.scheduled_date),
-      l.title + (l.description ? `\n${l.description.slice(0, 200)}` : ""),
+      l.title,
       SCOPE_LABEL[l.scope] || l.scope,
       who(l),
       ...(opts.includeCosts ? [money(l.cost)] : []),
@@ -155,15 +154,6 @@ export async function generateSaleReport(propertyId: string, opts: { includeCost
     });
     after();
   }
-
-  const uniqueDocs = dedupeDocuments(docs || []);
-  heading("Documents Available on Request");
-  autoTable(doc, {
-    startY: y, ...tableStyle,
-    head: [["Document", "Type", "Date"]],
-    body: uniqueDocs.length ? uniqueDocs.map((d: any) => [d.title || d.name, String(d.category).replace(/_/g, " "), fmtDate(d.document_date || d.created_at?.slice(0, 10))])
-      : [[{ content: "No documents uploaded.", colSpan: 3 }]],
-  });
 
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {

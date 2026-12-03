@@ -57,6 +57,13 @@
       "when": 1796318678574,
       "tag": "0007_contacts_share_default_off",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796324976556,
+      "tag": "0008_maintenance_buyer_note",
+      "breakpoints": true
     }
   ]
 }

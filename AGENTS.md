@@ -16,3 +16,9 @@
 - `paid_with_last4` stores the last 4 digits only (DB check); why: never store card numbers.
 - New contacts default to not shared with the directory (DB default false); why: sharing must be opt-in.
 - Session timeout fires `homelog:session-expiring`; open dialogs save drafts to sessionStorage (`src/lib/formDraft.ts`) and restore per property after sign-in.
+
+## Buyer packet
+- Every buyer-facing export (Buyer Packet PDF, buyer zip) picks files only through `selectBuyerFiles` and contacts through `isAllowedContact` in `src/lib/buyerSafe.ts` (tested); why: deed, appraisal, mortgage, insurance, tax and price data must never reach a buyer.
+- PDF front is jsPDF, receipts appended with pdf-lib in `src/lib/buyerPacket.ts`; register numbers `#NN` come from `numberRegister` and are reused by the zip and CSV; why: PDF, file names and CSV must agree.
+- Buyer exports never select `description`, `tax_notes`, `paid_with*`, contact `notes` or any price/valuation column; buyers see `maintenance_logs.buyer_note`; `include_in_buyer_packet` null = completed and not routine.
+- Storage downloads for exports go through `downloadFile`, which falls back across buckets; why: some older attached files live in property-documents.

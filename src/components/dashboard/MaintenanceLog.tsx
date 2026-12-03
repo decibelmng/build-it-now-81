@@ -1,3 +1,5 @@
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { defaultBuyerInclude } from "@/lib/buyerSafe";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -44,7 +46,7 @@ import { withLegacyOption, prefillCompletedDate, PAID_WITH, sanitizeLast4, recur
 import { saveDraft, takeDraft, SESSION_EXPIRING_EVENT } from "@/lib/formDraft";
 import { Switch } from "@/components/ui/switch";
 import SplitLogDialog from "@/components/dashboard/SplitLogDialog";
-import { Scissors, Repeat, Briefcase } from "lucide-react";
+import { Scissors, Repeat, Briefcase, ChevronDown } from "lucide-react";
 
 type Property = Tables<"properties">;
 
@@ -97,8 +99,27 @@ const vendorRoles = [
   { value: "other", label: "Other" },
 ];
 
-const emptyForm = { title: "", description: "", category: "general", property_id: "", cost: "", scheduled_date: "", contact_id: "", status: "pending", scope: "routine", expense_type: "repair", tax_notes: "", completed_date: "", paid_with: "unknown", paid_with_last4: "",
+const emptyForm = { title: "", description: "", category: "general", property_id: "", cost: "", scheduled_date: "", contact_id: "", status: "pending", scope: "routine", expense_type: "repair", tax_notes: "", completed_date: "", paid_with: "unknown", paid_with_last4: "", buyer_note: "", include_in_buyer_packet: null as boolean | null,
   recurring: false, frequency: "monthly" as Frequency, recurring_start: "", recurring_end: "", auto_continue: true };
+
+const BuyerFields = ({ note, onNoteChange, included, onIncludedChange }: { note: string; onNoteChange: (v: string) => void; included: boolean; onIncludedChange: (v: boolean) => void }) => (
+  <Collapsible className="rounded-lg border border-border/50 p-3">
+    <CollapsibleTrigger className="flex w-full items-center justify-between font-body text-sm font-medium">
+      For buyers <ChevronDown className="h-4 w-4" />
+    </CollapsibleTrigger>
+    <CollapsibleContent className="mt-3 space-y-3">
+      <div className="space-y-1">
+        <Label htmlFor="buyer-note" className="font-body">Buyer note</Label>
+        <Textarea id="buyer-note" value={note} onChange={(e) => onNoteChange(e.target.value)} rows={2} className="font-body" />
+        <p className="font-body text-xs text-muted-foreground">Shown to buyers instead of your private description. Keep it to what was done, brand/model, and warranty.</p>
+      </div>
+      <div className="flex items-center justify-between">
+        <Label htmlFor="buyer-include" className="font-body">Include in buyer packet</Label>
+        <Switch id="buyer-include" checked={included} onCheckedChange={onIncludedChange} />
+      </div>
+    </CollapsibleContent>
+  </Collapsible>
+);
 
 const MaintenanceCostBar = ({ propertyId }: { propertyId: string | undefined }) => {
   const { data: summary } = useCostBasisForProperty(propertyId);
@@ -280,6 +301,8 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       completed_date: log.completed_date || "",
       paid_with: log.paid_with || "unknown",
       paid_with_last4: log.paid_with_last4 || "",
+      buyer_note: log.buyer_note || "",
+      include_in_buyer_packet: log.include_in_buyer_packet ?? null,
       recurring: false, frequency: "monthly", recurring_start: "", recurring_end: "", auto_continue: true,
     });
     setEditingId(log.id);
@@ -547,6 +570,8 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
         component_id: component_id || null,
         paid_with: form.paid_with || "unknown",
         paid_with_last4: sanitizeLast4(form.paid_with_last4),
+        buyer_note: form.buyer_note.trim() || null,
+        include_in_buyer_packet: form.include_in_buyer_packet,
       };
 
       // Compute system_key from selected components
@@ -622,6 +647,8 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
           completed_date: form.status === "completed" ? form.completed_date : null,
           paid_with: form.paid_with || "unknown",
           paid_with_last4: sanitizeLast4(form.paid_with_last4),
+          buyer_note: form.buyer_note.trim() || null,
+          include_in_buyer_packet: form.include_in_buyer_packet,
           system_key: (payload.system_key as string | undefined) ?? null,
         }).select("id").single();
         if (error) throw error;
@@ -1134,6 +1161,13 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                   onChange={(e) => setForm({ ...form, paid_with_last4: e.target.value.replace(/\D/g, "").slice(0, 4) })} className="font-body" />
               </div>
             </div>
+
+            <BuyerFields
+              note={form.buyer_note}
+              onNoteChange={(v) => setForm((f) => ({ ...f, buyer_note: v }))}
+              included={form.include_in_buyer_packet ?? defaultBuyerInclude(form.status, form.scope)}
+              onIncludedChange={(v) => setForm((f) => ({ ...f, include_in_buyer_packet: v }))}
+            />
 
             {/* Recurring (new entries only) */}
             {!editingId && (

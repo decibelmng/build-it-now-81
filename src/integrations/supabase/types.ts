@@ -723,6 +723,7 @@ export type Database = {
       }
       maintenance_logs: {
         Row: {
+          buyer_note: string | null
           category: string
           completed_date: string | null
           component_id: string | null
@@ -736,6 +737,7 @@ export type Database = {
           expense_type: string | null
           id: string
           image_url: string | null
+          include_in_buyer_packet: boolean | null
           is_recurring: boolean | null
           paid_with: string
           paid_with_last4: string | null
@@ -754,6 +756,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          buyer_note?: string | null
           category?: string
           completed_date?: string | null
           component_id?: string | null
@@ -767,6 +770,7 @@ export type Database = {
           expense_type?: string | null
           id?: string
           image_url?: string | null
+          include_in_buyer_packet?: boolean | null
           is_recurring?: boolean | null
           paid_with?: string
           paid_with_last4?: string | null
@@ -784,6 +788,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          buyer_note?: string | null
           category?: string
           completed_date?: string | null
           component_id?: string | null
@@ -797,6 +802,7 @@ export type Database = {
           expense_type?: string | null
           id?: string
           image_url?: string | null
+          include_in_buyer_packet?: boolean | null
           is_recurring?: boolean | null
           paid_with?: string
           paid_with_last4?: string | null
