@@ -2,6 +2,7 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
+import { SESSION_EXPIRING_EVENT } from '@/lib/formDraft';
 
 const TIMEOUT_MS = 30 * 60 * 1000;
 const WARNING_MS = 5 * 60 * 1000;
@@ -27,6 +28,8 @@ export const useSessionTimeout = () => {
 
       if (elapsed >= TIMEOUT_MS) {
         clearInterval(interval);
+        // Let open dialogs save their input before we sign out
+        window.dispatchEvent(new Event(SESSION_EXPIRING_EVENT));
         supabase.auth.signOut().then(() => {
           navigate('/auth');
           toast({

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -40,6 +40,11 @@ import { useCanEditAnyProperty } from "@/hooks/useAccessRole";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
 import { formatDateOnly, todayDateOnly } from "@/lib/dateOnly";
 import { componentPromptSystem } from "@/lib/componentPrompt";
+import { withLegacyOption, prefillCompletedDate, PAID_WITH, sanitizeLast4, recurringDates, type Frequency } from "@/lib/maintenanceRules";
+import { saveDraft, takeDraft, SESSION_EXPIRING_EVENT } from "@/lib/formDraft";
+import { Switch } from "@/components/ui/switch";
+import SplitLogDialog from "@/components/dashboard/SplitLogDialog";
+import { Scissors, Repeat, Briefcase } from "lucide-react";
 
 type Property = Tables<"properties">;
 
@@ -49,7 +54,7 @@ const legacyCategories = [
   { value: "electrical", label: "Electrical" },
   { value: "hvac", label: "HVAC" },
   { value: "roofing", label: "Roofing" },
-  { value: "landscaping", label: "Landscaping" },
+  { value: "outdoor", label: "Outdoor & Grounds" },
   { value: "appliance", label: "Appliance" },
   { value: "general", label: "General" },
 ];
@@ -57,6 +62,7 @@ const legacyCategories = [
 // Human-readable label for any stored category value (registry keys + legacy values)
 const categoryLabel = (value: string | null | undefined): string => {
   if (!value) return "General";
+  if (value === "landscaping") return "Landscaping";
   return SYSTEMS_CATALOG.find((s) => s.key === value)?.label
     ?? legacyCategories.find((c) => c.value === value)?.label
     ?? value.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
@@ -66,6 +72,12 @@ const scopes = [
   { value: "routine", label: "Routine" },
   { value: "major_repair", label: "Major Repair" },
   { value: "improvement", label: "Improvement" },
+];
+
+const statusOptions = [
+  { value: "pending", label: "Pending" },
+  { value: "in_progress", label: "In Progress" },
+  { value: "completed", label: "Completed" },
 ];
 
 const statusConfig: Record<string, { label: string; icon: React.ElementType; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -85,7 +97,8 @@ const vendorRoles = [
   { value: "other", label: "Other" },
 ];
 
-const emptyForm = { title: "", description: "", category: "general", property_id: "", cost: "", scheduled_date: "", contact_id: "", status: "pending", scope: "routine", expense_type: "repair", tax_notes: "", completed_date: "" };
+const emptyForm = { title: "", description: "", category: "general", property_id: "", cost: "", scheduled_date: "", contact_id: "", status: "pending", scope: "routine", expense_type: "repair", tax_notes: "", completed_date: "", paid_with: "unknown", paid_with_last4: "",
+  recurring: false, frequency: "monthly" as Frequency, recurring_start: "", recurring_end: "", auto_continue: true };
 
 const MaintenanceCostBar = ({ propertyId }: { propertyId: string | undefined }) => {
   const { data: summary } = useCostBasisForProperty(propertyId);
@@ -114,6 +127,67 @@ const MaintenanceCostBar = ({ propertyId }: { propertyId: string | undefined }) 
   );
 };
 
+const RecurringSeriesPanel = ({ seriesId, onChanged }: { seriesId: string; onChanged: () => void }) => {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const { data: series } = useQuery({
+    queryKey: ["recurring_series", seriesId],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("maintenance_recurring_series").select("*").eq("id", seriesId).single();
+      if (error) throw error;
+      return data;
+    },
+  });
+  const [amount, setAmount] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (!series) return;
+    setAmount(String(series.amount ?? ""));
+    setEndDate(series.end_date || "");
+    setAuto(series.auto_continue);
+  }, [series]);
+  const save = async (patch: Record<string, unknown>, msg: string) => {
+    const { error } = await supabase.from("maintenance_recurring_series").update(patch).eq("id", seriesId);
+    if (error) { toast({ title: "Could not update series", description: error.message, variant: "destructive" }); return; }
+    queryClient.invalidateQueries({ queryKey: ["recurring_series", seriesId] });
+    onChanged();
+    toast({ title: msg });
+  };
+  if (!series) return null;
+  const freq = series.frequency.charAt(0).toUpperCase() + series.frequency.slice(1);
+  return (
+    <div className="rounded-lg border border-border/50 bg-muted/30 p-3 space-y-3">
+      <div className="flex items-center justify-between">
+        <span className="font-body text-xs font-medium flex items-center gap-1"><Repeat className="h-3.5 w-3.5" /> {freq} series since {formatDateOnly(series.start_date)}</span>
+        <Badge variant={series.active ? "default" : "secondary"} className="text-[10px]">{series.active ? "Active" : "Ended"}</Badge>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1">
+          <Label className="font-body text-xs">Amount per period (future entries)</Label>
+          <Input type="number" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="font-body h-8 text-sm" />
+        </div>
+        <div className="space-y-1">
+          <Label className="font-body text-xs">Series end date</Label>
+          <DateField value={endDate} onChange={setEndDate} className="font-body" />
+        </div>
+      </div>
+      <div className="flex items-center justify-between">
+        <Label htmlFor="series-auto" className="font-body text-xs">Keep adding future entries automatically</Label>
+        <Switch id="series-auto" checked={auto} onCheckedChange={setAuto} />
+      </div>
+      <div className="flex gap-2">
+        <Button type="button" size="sm" variant="outline" className="font-body text-xs"
+          onClick={() => save({ amount: Number(amount) || 0, end_date: endDate || null, auto_continue: auto }, "Series updated")}>Save series</Button>
+        {series.active && (
+          <Button type="button" size="sm" variant="outline" className="font-body text-xs text-destructive"
+            onClick={() => save({ active: false, auto_continue: false, end_date: series.end_date || todayDateOnly() }, "Series ended — no more entries will be added")}>End series</Button>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) => void }) => {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -128,6 +202,8 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
   const [newVendor, setNewVendor] = useState({ name: "", role: "other", company: "", phone: "", email: "" });
   const [form, setForm] = useState({ ...emptyForm });
   const [bulkClassifyOpen, setBulkClassifyOpen] = useState(false);
+  const [editingSeriesId, setEditingSeriesId] = useState<string | null>(null);
+  const [splitLog, setSplitLog] = useState<any | null>(null);
 
   // Related Component state — now multi-select
   const [selectedComponentIds, setSelectedComponentIds] = useState<string[]>([]);
@@ -165,6 +241,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
   const resetForm = () => {
     setForm({ ...emptyForm });
     setEditingId(null);
+    setEditingSeriesId(null);
     setAttachedFiles([]);
     setExistingImageUrl(null);
     setShowNewVendor(false);
@@ -201,8 +278,12 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       expense_type: log.expense_type || "repair",
       tax_notes: log.tax_notes || "",
       completed_date: log.completed_date || "",
+      paid_with: log.paid_with || "unknown",
+      paid_with_last4: log.paid_with_last4 || "",
+      recurring: false, frequency: "monthly", recurring_start: "", recurring_end: "", auto_continue: true,
     });
     setEditingId(log.id);
+    setEditingSeriesId(log.recurring_series_id || null);
     // Load linked components from junction table
     setSelectedComponentIds(log.component_id ? [log.component_id] : []);
     setExistingImageUrl(log.image_url || null);
@@ -298,6 +379,13 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
     return enabled;
   })();
 
+  // Selects never fall back to their first option: an unknown stored value stays selected as "(legacy) …"
+  const categoryOptions = withLegacyOption(categories, form.category);
+  const statusOptionsShown = withLegacyOption(statusOptions, form.status);
+  const scopeOptions = withLegacyOption(scopes, form.scope);
+  const vendorValue = contacts.some((c) => c.id === form.contact_id) ? form.contact_id : "";
+  const propertyValue = properties.some((p) => p.id === form.property_id) ? form.property_id : "";
+
   // Filter components by selected category (Prompt 7)
   const filteredComponents = form.category && form.category !== "general"
     ? homeComponents.filter((c: any) => {
@@ -339,6 +427,41 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
     enabled: logIds.length > 0,
   });
 
+  // Recurring series with "keep adding" on: fill in any periods that passed since the last visit
+  const { data: caughtUp } = useQuery({
+    queryKey: ["recurring_catch_up", selectedPropertyId],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("catch_up_recurring_entries", { p_property_id: selectedPropertyId! });
+      if (error) return 0;
+      return data ?? 0;
+    },
+    enabled: !!user && !!selectedPropertyId && canEditAny,
+    staleTime: Infinity,
+  });
+  useEffect(() => { if (caughtUp) invalidateLogTotals(); }, [caughtUp]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Session timeout: save the open dialog's input, then restore it after signing back in to this home
+  const draftState = useRef({ open, form, editingId, editingSeriesId });
+  draftState.current = { open, form, editingId, editingSeriesId };
+  useEffect(() => {
+    const onExpiring = () => {
+      const d = draftState.current;
+      if (d.open && selectedPropertyId) saveDraft(`maintenance:${selectedPropertyId}`, { form: d.form, editingId: d.editingId, editingSeriesId: d.editingSeriesId });
+    };
+    window.addEventListener(SESSION_EXPIRING_EVENT, onExpiring);
+    return () => window.removeEventListener(SESSION_EXPIRING_EVENT, onExpiring);
+  }, [selectedPropertyId]);
+  useEffect(() => {
+    if (!selectedPropertyId || !user) return;
+    const d = takeDraft<{ form: typeof emptyForm; editingId: string | null; editingSeriesId: string | null }>(`maintenance:${selectedPropertyId}`);
+    if (!d) return;
+    setForm({ ...emptyForm, ...d.form });
+    setEditingId(d.editingId);
+    setEditingSeriesId(d.editingSeriesId);
+    setOpen(true);
+    toast({ title: "Restored your unsaved entry", description: "Your session timed out; we kept what you typed." });
+  }, [selectedPropertyId, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const [expandedLog, setExpandedLog] = useState<string | null>(null);
 
   const saveMutation = useMutation({
@@ -346,6 +469,8 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       // Validate form
       const validation = validateForm(maintenanceLogSchema, form);
       if (!validation.success) throw new Error(validation.error);
+      if (form.status === "completed" && !form.recurring && !form.completed_date) throw new Error("Pick the date the work was completed.");
+      if (form.recurring && (!form.recurring_start || !form.cost)) throw new Error("Recurring entries need a start date and amount.");
 
       // Validate attached files
       if (attachedFiles.length > 0) {
@@ -420,6 +545,8 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
         expense_type: form.expense_type,
         tax_notes: form.tax_notes || null,
         component_id: component_id || null,
+        paid_with: form.paid_with || "unknown",
+        paid_with_last4: sanitizeLast4(form.paid_with_last4),
       };
 
       // Compute system_key from selected components
@@ -438,7 +565,29 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       if (image_url !== undefined) payload.image_url = image_url;
 
       if (form.status === "completed") {
-        payload.completed_date = form.completed_date || form.scheduled_date || todayDateOnly();
+        payload.completed_date = form.completed_date;
+      }
+      // Recurring entries always count as Repairs & Maintenance
+      if (editingSeriesId) payload.expense_type = "repair";
+
+      // Recurring series: create the series and one completed entry per past period
+      if (!editingId && form.recurring) {
+        const { data: series, error: sErr } = await supabase.from("maintenance_recurring_series").insert({
+          user_id: user!.id,
+          property_id: form.property_id,
+          title: form.title,
+          category: form.category,
+          contact_id,
+          amount: parseFloat(form.cost),
+          frequency: form.frequency,
+          start_date: form.recurring_start,
+          end_date: form.recurring_end || null,
+          auto_continue: form.auto_continue,
+        }).select("id").single();
+        if (sErr) throw sErr;
+        const { error: gErr } = await supabase.rpc("generate_recurring_entries", { p_series_id: series.id });
+        if (gErr) throw gErr;
+        return { logId: "", component_id: null, matchResult: null, contactName: "", promptSystem: null, recurringCount: recurringDates(form.recurring_start, form.frequency, todayDateOnly(), form.recurring_end).length };
       }
 
       let logId = editingId;
@@ -470,7 +619,9 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
           tax_notes: form.tax_notes || null,
           component_id: component_id || null,
           status: form.status,
-          completed_date: form.status === "completed" ? (form.completed_date || form.scheduled_date || todayDateOnly()) : null,
+          completed_date: form.status === "completed" ? form.completed_date : null,
+          paid_with: form.paid_with || "unknown",
+          paid_with_last4: sanitizeLast4(form.paid_with_last4),
           system_key: (payload.system_key as string | undefined) ?? null,
         }).select("id").single();
         if (error) throw error;
@@ -532,11 +683,23 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
         contactName = newVendor.name;
       }
 
+      // Only prompt when the entry is linked to a component, or the matched component belongs to this category's system
+      if (matchResult?.componentId) {
+        const mc: any = homeComponents.find((c) => c.id === matchResult!.componentId);
+        const sysPrefix = (mc?.system_key as string | null)?.split(":")[0] || mc?.category;
+        if (!sysPrefix || sysPrefix !== form.category) matchResult = null;
+      }
       const promptSystem = componentPromptSystem(form.category, form.expense_type, form.cost, propRegistry as any);
-      return { logId: logId!, component_id, matchResult, contactName, promptSystem };
+      return { logId: logId!, component_id, matchResult, contactName, promptSystem, recurringCount: 0 };
     },
     onSuccess: (result) => {
       invalidateLogTotals();
+      if (result.recurringCount) {
+        setOpen(false);
+        resetForm();
+        toast({ title: `Recurring series created`, description: `${result.recurringCount} past entr${result.recurringCount === 1 ? "y" : "ies"} added.` });
+        return;
+      }
       queryClient.invalidateQueries({ queryKey: ["home_contacts"] });
       queryClient.invalidateQueries({ queryKey: ["maintenance_logs_for_contacts"] });
       queryClient.invalidateQueries({ queryKey: ["home_items"] });
@@ -563,7 +726,8 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
           logContactName: result.contactName,
           propertyId: form.property_id,
         });
-        setSheetOpen(true);
+        // Open after the edit dialog has fully closed so its overlay can't block later clicks
+        setTimeout(() => setSheetOpen(true), 150);
       } else {
         toast({ title: editingId ? "Maintenance log updated!" : "Maintenance log added!" });
       }
@@ -598,7 +762,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
 
   // Refresh every view fed by maintenance logs (log list, totals bar, dashboard, cost basis, timeline)
   const invalidateLogTotals = () => {
-    for (const key of ["maintenance_logs", "maintenance_logs_overview", "cost_basis_summary", "cost_basis_improvements_chart", "property_timeline"]) {
+    for (const key of ["maintenance_logs", "maintenance_logs_overview", "cost_basis_summary", "cost_basis_improvements_chart", "property_timeline", "doc_counts_maintenance", "linked_documents", "business_funded_logs", "tax_pkg_improvements"]) {
       queryClient.invalidateQueries({ queryKey: [key] });
     }
   };
@@ -608,7 +772,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       const update: Record<string, unknown> = { status };
       if (status === "completed") {
         const log = (logs as any[] | undefined)?.find((l) => l.id === id);
-        update.completed_date = log?.completed_date || log?.scheduled_date || todayDateOnly();
+        update.completed_date = log?.completed_date || log?.scheduled_date;
       }
       const { error } = await supabase.from("maintenance_logs").update(update).eq("id", id);
       if (error) throw error;
@@ -682,7 +846,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
           <form onSubmit={(e) => { e.preventDefault(); saveMutation.mutate(); }} className="space-y-4">
             <div className="space-y-2">
               <Label className="font-body">Property *</Label>
-              <Select value={form.property_id} onValueChange={(v) => { setForm({ ...form, property_id: v }); setSelectedComponentIds([]); }}>
+              <Select value={propertyValue} onValueChange={(v) => { setForm({ ...form, property_id: v }); setSelectedComponentIds([]); }}>
                 <SelectTrigger className="font-body"><SelectValue placeholder="Select property" /></SelectTrigger>
                 <SelectContent>
                   {properties.map((p) => (
@@ -700,9 +864,9 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
               <div className="space-y-2">
                 <Label className="font-body">Category</Label>
                 <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
-                  <SelectTrigger className="font-body"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Category" className="font-body"><SelectValue placeholder="Select category" /></SelectTrigger>
                   <SelectContent>
-                    {categories.map((c) => (
+                    {categoryOptions.map((c) => (
                       <SelectItem key={c.value} value={c.value} className="font-body">{c.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -873,9 +1037,10 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
               <Label className="font-body flex items-center gap-1"><Users className="h-3.5 w-3.5" /> Vendor / Contractor</Label>
               {!showNewVendor ? (
                 <div className="space-y-2">
-                  <Select value={form.contact_id} onValueChange={(v) => setForm({ ...form, contact_id: v })}>
-                    <SelectTrigger className="font-body"><SelectValue placeholder="Select vendor (optional)" /></SelectTrigger>
+                  <Select value={vendorValue} onValueChange={(v) => setForm({ ...form, contact_id: v === "__none__" ? "" : v })}>
+                    <SelectTrigger aria-label="Vendor" className="font-body"><SelectValue placeholder="Select vendor (optional)" /></SelectTrigger>
                     <SelectContent>
+                      <SelectItem value="__none__" className="font-body text-muted-foreground">No vendor</SelectItem>
                       {contacts.map((c) => (
                         <SelectItem key={c.id} value={c.id} className="font-body">
                           {c.name}{c.company ? ` · ${c.company}` : ""}
@@ -952,20 +1117,84 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
               />
             </div>
 
+            {/* Paid with */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="font-body">Paid with</Label>
+                <Select value={form.paid_with} onValueChange={(v) => setForm({ ...form, paid_with: v })}>
+                  <SelectTrigger aria-label="Paid with" className="font-body"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {withLegacyOption(PAID_WITH, form.paid_with).map((o) => <SelectItem key={o.value} value={o.value} className="font-body">{o.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="font-body">Card/account (last 4)</Label>
+                <Input inputMode="numeric" maxLength={4} placeholder="1234" value={form.paid_with_last4}
+                  onChange={(e) => setForm({ ...form, paid_with_last4: e.target.value.replace(/\D/g, "").slice(0, 4) })} className="font-body" />
+              </div>
+            </div>
+
+            {/* Recurring (new entries only) */}
+            {!editingId && (
+              <div className="rounded-lg border border-border/50 p-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="recurring-toggle" className="font-body flex items-center gap-1"><Repeat className="h-3.5 w-3.5" /> Recurring</Label>
+                  <Switch id="recurring-toggle" checked={form.recurring} onCheckedChange={(v) => setForm({ ...form, recurring: v, expense_type: v ? "repair" : form.expense_type, recurring_start: form.recurring_start || form.scheduled_date })} />
+                </div>
+                {form.recurring && (
+                  <>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="space-y-1">
+                        <Label className="font-body text-xs">Frequency</Label>
+                        <Select value={form.frequency} onValueChange={(v) => setForm({ ...form, frequency: v as Frequency })}>
+                          <SelectTrigger aria-label="Frequency" className="font-body h-9"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="monthly">Monthly</SelectItem>
+                            <SelectItem value="quarterly">Quarterly</SelectItem>
+                            <SelectItem value="yearly">Yearly</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="font-body text-xs">Start date *</Label>
+                        <DateField value={form.recurring_start} onChange={(v) => setForm((f) => ({ ...f, recurring_start: v }))} className="font-body" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="font-body text-xs">End date</Label>
+                        <DateField value={form.recurring_end} onChange={(v) => setForm((f) => ({ ...f, recurring_end: v }))} className="font-body" />
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="auto-continue" className="font-body text-xs">Keep adding future entries automatically</Label>
+                      <Switch id="auto-continue" checked={form.auto_continue} onCheckedChange={(v) => setForm({ ...form, auto_continue: v })} />
+                    </div>
+                    <p className="font-body text-xs text-muted-foreground">
+                      Uses the Cost above as the amount per period.
+                      {form.recurring_start ? ` Creates ${recurringDates(form.recurring_start, form.frequency, todayDateOnly(), form.recurring_end).length} completed entries through today.` : ""}
+                      {" "}Counted as Repairs & Maintenance.
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
+
+            {editingSeriesId && <RecurringSeriesPanel seriesId={editingSeriesId} onChanged={invalidateLogTotals} />}
+
             {/* Expense Type */}
-            <ExpenseTypeField
+            {!form.recurring && !editingSeriesId && <ExpenseTypeField
               value={form.expense_type}
               onChange={(v) => setForm({ ...form, expense_type: v })}
               taxNotes={form.tax_notes}
               onTaxNotesChange={(v) => setForm({ ...form, tax_notes: v })}
-            />
+            />}
 
             <div className="space-y-2">
               <Label className="font-body">Scope</Label>
               <Select value={form.scope} onValueChange={(v) => setForm({ ...form, scope: v })}>
-                <SelectTrigger className="font-body"><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="Scope" className="font-body"><SelectValue placeholder="Select scope" /></SelectTrigger>
                 <SelectContent>
-                  {scopes.map((s) => (
+                  {scopeOptions.map((s) => (
                     <SelectItem key={s.value} value={s.value} className="font-body">{s.label}</SelectItem>
                   ))}
                 </SelectContent>
@@ -974,26 +1203,26 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
 
             <div className="space-y-2">
                 <Label className="font-body">Status</Label>
-                <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v, completed_date: v === "completed" ? (form.completed_date || form.scheduled_date || todayDateOnly()) : form.completed_date })}>
-                  <SelectTrigger className="font-body"><SelectValue /></SelectTrigger>
+                <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v, completed_date: v === "completed" ? prefillCompletedDate(form.completed_date, form.scheduled_date) : form.completed_date })}>
+                  <SelectTrigger aria-label="Status" className="font-body"><SelectValue placeholder="Select status" /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="pending" className="font-body">Pending</SelectItem>
-                    <SelectItem value="in_progress" className="font-body">In Progress</SelectItem>
-                    <SelectItem value="completed" className="font-body">Completed</SelectItem>
+                    {statusOptionsShown.map((o) => (
+                      <SelectItem key={o.value} value={o.value} className="font-body">{o.label}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
 
             {form.status === "completed" && (
               <div className="space-y-2">
-                <Label className="font-body">Date completed</Label>
+                <Label className="font-body">Date completed *</Label>
                 <DateField value={form.completed_date} onChange={(v) => setForm({ ...form, completed_date: v, scheduled_date: v })} className="font-body" />
                 <p className="font-body text-xs text-muted-foreground">When the work actually happened.</p>
               </div>
             )}
 
             <Button type="submit" className="w-full rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body font-semibold" disabled={saveMutation.isPending || !form.property_id || (showNewVendor && !newVendor.name) || (showNewComponent && !newComponentName)}>
-              {saveMutation.isPending ? "Saving..." : editingId ? "Save Changes" : "Add Entry"}
+              {saveMutation.isPending ? "Saving..." : editingId ? "Save Changes" : form.recurring ? "Create Recurring Series" : "Add Entry"}
             </Button>
           </form>
         </DialogContent>
@@ -1017,7 +1246,13 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       {sheetData && (
         <ComponentUpdateSheet
           open={sheetOpen}
-          onOpenChange={setSheetOpen}
+          onOpenChange={(o) => {
+            setSheetOpen(o);
+            if (!o) {
+              // Fully unmount the sheet and clear any leftover overlay lock
+              setTimeout(() => { setSheetData(null); document.body.style.pointerEvents = ""; }, 300);
+            }
+          }}
           logId={sheetData.logId}
           logDate={sheetData.logDate}
           logCost={sheetData.logCost}
@@ -1102,6 +1337,14 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                               <TrendingUp className="mr-0.5 h-3 w-3" />Improvement
                             </Badge>
                           )}
+                          {log.recurring_series_id && (
+                            <Badge variant="outline" className="font-body text-[10px] px-1.5 py-0"><Repeat className="mr-0.5 h-3 w-3" />Recurring</Badge>
+                          )}
+                          {(log.paid_with === "business" || log.paid_with === "mixed") && (
+                            <Badge variant="outline" className="font-body text-[10px] px-1.5 py-0 border-accent/50 text-accent">
+                              <Briefcase className="mr-0.5 h-3 w-3" />{log.paid_with === "business" ? "Business" : "Mixed"}{log.paid_with_last4 ? ` ··${log.paid_with_last4}` : ""}
+                            </Badge>
+                          )}
                           {log.reference_code && (
                             <span className="font-mono text-[10px] bg-muted px-1.5 py-0.5 rounded text-muted-foreground">{log.reference_code}</span>
                           )}
@@ -1139,9 +1382,14 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                           <ImageIcon className="h-4 w-4" />
                         </Button>
                       )}
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(log)}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Edit entry" onClick={() => openEdit(log)}>
                         <Pencil className="h-4 w-4" />
                       </Button>
+                      {canEditAny && Number(log.cost) > 0 && !log.recurring_series_id && (
+                        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Split entry" title="Split entry" onClick={() => setSplitLog(log)}>
+                          <Scissors className="h-4 w-4" />
+                        </Button>
+                      )}
                       <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => { if (confirm("Delete this maintenance log?")) deleteLog.mutate(log.id); }}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -1149,7 +1397,15 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                         <StatusIcon className="mr-1 h-3 w-3" />{cfg.label}
                       </Badge>
                       {log.status !== "completed" && (
-                        <Select value={log.status} onValueChange={(v) => updateStatus.mutate({ id: log.id, status: v })}>
+                        <Select value={log.status} onValueChange={(v) => {
+                          // No date to use: ask for the real completion date instead of guessing
+                          if (v === "completed" && !log.completed_date && !log.scheduled_date) {
+                            openEdit(log);
+                            setForm((f) => ({ ...f, status: "completed", completed_date: "" }));
+                            return;
+                          }
+                          updateStatus.mutate({ id: log.id, status: v });
+                        }}>
                           <SelectTrigger className="h-8 w-8 border-0 p-0 [&>svg]:hidden">
                             <span className="sr-only">Change status</span>
                             <span className="text-xs">⋮</span>
@@ -1183,6 +1439,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       )}
 
       <BulkClassifyDialog open={bulkClassifyOpen} onOpenChange={setBulkClassifyOpen} />
+      <SplitLogDialog log={splitLog} onClose={() => setSplitLog(null)} />
 
       {replaceDialog && (
         <ReplacementConfirmDialog

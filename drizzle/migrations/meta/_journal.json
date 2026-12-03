@@ -43,6 +43,20 @@
       "when": 1796146481826,
       "tag": "0005_transfer_accept_execute",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796318423715,
+      "tag": "0006_maintenance_split_recurring_paid_with",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796318678574,
+      "tag": "0007_contacts_share_default_off",
+      "breakpoints": true
     }
   ]
 }

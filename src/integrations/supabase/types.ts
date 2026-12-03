@@ -737,8 +737,11 @@ export type Database = {
           id: string
           image_url: string | null
           is_recurring: boolean | null
+          paid_with: string
+          paid_with_last4: string | null
           property_id: string
           recurrence_interval: string | null
+          recurring_series_id: string | null
           reference_code: string | null
           scheduled_date: string | null
           scope: string
@@ -765,8 +768,11 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_recurring?: boolean | null
+          paid_with?: string
+          paid_with_last4?: string | null
           property_id: string
           recurrence_interval?: string | null
+          recurring_series_id?: string | null
           reference_code?: string | null
           scheduled_date?: string | null
           scope?: string
@@ -792,8 +798,11 @@ export type Database = {
           id?: string
           image_url?: string | null
           is_recurring?: boolean | null
+          paid_with?: string
+          paid_with_last4?: string | null
           property_id?: string
           recurrence_interval?: string | null
+          recurring_series_id?: string | null
           reference_code?: string | null
           scheduled_date?: string | null
           scope?: string
@@ -842,6 +851,104 @@ export type Database = {
           },
           {
             foreignKeyName: "maintenance_logs_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "property_equity_summary"
+            referencedColumns: ["property_id"]
+          },
+          {
+            foreignKeyName: "maintenance_logs_recurring_series_id_fkey"
+            columns: ["recurring_series_id"]
+            isOneToOne: false
+            referencedRelation: "maintenance_recurring_series"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      maintenance_recurring_series: {
+        Row: {
+          active: boolean
+          amount: number
+          auto_continue: boolean
+          category: string
+          contact_id: string | null
+          created_at: string
+          end_date: string | null
+          frequency: string
+          generated_through: string | null
+          id: string
+          property_id: string
+          start_date: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          amount: number
+          auto_continue?: boolean
+          category?: string
+          contact_id?: string | null
+          created_at?: string
+          end_date?: string | null
+          frequency: string
+          generated_through?: string | null
+          id?: string
+          property_id: string
+          start_date: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          amount?: number
+          auto_continue?: boolean
+          category?: string
+          contact_id?: string | null
+          created_at?: string
+          end_date?: string | null
+          frequency?: string
+          generated_through?: string | null
+          id?: string
+          property_id?: string
+          start_date?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maintenance_recurring_series_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "home_contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_recurring_series_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "home_contacts_shared"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_recurring_series_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "cost_basis_summary"
+            referencedColumns: ["property_id"]
+          },
+          {
+            foreignKeyName: "maintenance_recurring_series_property_id_fkey"
+            columns: ["property_id"]
+            isOneToOne: false
+            referencedRelation: "properties"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "maintenance_recurring_series_property_id_fkey"
             columns: ["property_id"]
             isOneToOne: false
             referencedRelation: "property_equity_summary"
@@ -1978,6 +2085,10 @@ export type Database = {
         }[]
       }
       can_read_home_file: { Args: { p_name: string }; Returns: boolean }
+      catch_up_recurring_entries: {
+        Args: { p_property_id: string }
+        Returns: number
+      }
       create_sold_copy: {
         Args: { p_property_id: string; p_seller: string }
         Returns: string
@@ -1990,6 +2101,10 @@ export type Database = {
       generate_property_slug: {
         Args: { p_address: string; p_city: string; p_property_id: string }
         Returns: string
+      }
+      generate_recurring_entries: {
+        Args: { p_series_id: string }
+        Returns: number
       }
       has_beta_access: { Args: { _user_id: string }; Returns: boolean }
       has_property_access: {
@@ -2016,6 +2131,10 @@ export type Database = {
         Returns: undefined
       }
       slugify_property_text: { Args: { p_text: string }; Returns: string }
+      split_maintenance_log: {
+        Args: { p_lines: Json; p_log_id: string }
+        Returns: string[]
+      }
       suggest_providers: {
         Args: {
           p_city?: string

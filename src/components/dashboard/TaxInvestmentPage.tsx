@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import TaxReportDialog from "@/components/dashboard/TaxReportDialog";
 import HomeValuationSection from "@/components/dashboard/HomeValuationSection";
 import TaxPackageSection from "@/components/dashboard/TaxPackageSection";
+import BusinessFundsCard from "@/components/dashboard/BusinessFundsCard";
 import type { Tables } from "@/integrations/supabase/types";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import { MoneyTabs } from "@/components/property/SectionTabs";
@@ -323,6 +324,8 @@ const TaxInvestmentPage = ({ view = "basis" }: { view?: MoneyView }) => {
           <div className="mb-6">
             <ImprovementROISection property={currentProperty} />
           </div>
+
+          <BusinessFundsCard propertyId={currentProperty.id} />
 
           {/* Summary Breakdown */}
           <Card className="mb-6 border-border/50">

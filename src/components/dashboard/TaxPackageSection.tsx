@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import BusinessFundsCard from "@/components/dashboard/BusinessFundsCard";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -379,6 +380,7 @@ const TaxPackageSection = ({ property }: Props) => {
 
   return (
     <div className="space-y-4">
+      <BusinessFundsCard propertyId={property.id} year={taxYear} />
       <Card className="border-border/50">
         <CardContent className="p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">

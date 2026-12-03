@@ -1,0 +1,2 @@
+ALTER TABLE public.home_contacts ALTER COLUMN share_to_directory SET DEFAULT false;
+CREATE INDEX IF NOT EXISTS maintenance_recurring_series_contact_idx ON public.maintenance_recurring_series(contact_id);

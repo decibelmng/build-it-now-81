@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { findDuplicateContact } from "@/lib/maintenanceRules";
+import { saveDraft, takeDraft, SESSION_EXPIRING_EVENT } from "@/lib/formDraft";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -48,7 +50,7 @@ type ContactForm = {
 
 const emptyForm: ContactForm = {
   name: "", role: "other", company: "", phone: "", email: "", notes: "",
-  property_id: "", website_url: "", is_preferred: false, share_to_directory: true,
+  property_id: "", website_url: "", is_preferred: false, share_to_directory: false,
 };
 
 const HomeContacts = () => {
@@ -65,7 +67,10 @@ const HomeContacts = () => {
   const [search, setSearch] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string; jobs: number } | null>(null);
 
-  const { data: properties = [] } = useQuery({
+  const [dupMatch, setDupMatch] = useState<any | null>(null);
+  const [dupConfirmed, setDupConfirmed] = useState(false);
+
+  const { data: properties = [], isPending: propertiesPending } = useQuery({
     queryKey: ["properties", user?.id],
     queryFn: async () => {
       const { data, error } = await supabase.from("properties").select("*").order("name");
@@ -75,7 +80,7 @@ const HomeContacts = () => {
     enabled: !!user,
   });
 
-  const { data: contacts = [], isLoading } = useQuery({
+  const { data: contacts = [], isPending: contactsPending } = useQuery({
     queryKey: ["home_contacts", user?.id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -89,7 +94,7 @@ const HomeContacts = () => {
     enabled: !!user,
   });
 
-  const { data: utilities = [] } = useQuery({
+  const { data: utilities = [], isPending: utilitiesPending } = useQuery({
     queryKey: ["property_utilities_contacts", user?.id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -115,6 +120,29 @@ const HomeContacts = () => {
     enabled: !!user,
   });
 
+  // Don't render a partial list as if it were complete
+  const isLoading = !user || propertiesPending || contactsPending || utilitiesPending;
+
+  // Session timeout: keep the open dialog's input and restore it after signing back in
+  const draftRef = useRef({ dialogOpen, form, editingId });
+  draftRef.current = { dialogOpen, form, editingId };
+  useEffect(() => {
+    const onExpiring = () => {
+      const d = draftRef.current;
+      if (d.dialogOpen && selectedPropertyId) saveDraft(`contacts:${selectedPropertyId}`, { form: d.form, editingId: d.editingId });
+    };
+    window.addEventListener(SESSION_EXPIRING_EVENT, onExpiring);
+    return () => window.removeEventListener(SESSION_EXPIRING_EVENT, onExpiring);
+  }, [selectedPropertyId]);
+  useEffect(() => {
+    if (!selectedPropertyId || !user) return;
+    const d = takeDraft<{ form: ContactForm; editingId: string | null }>(`contacts:${selectedPropertyId}`);
+    if (!d) return;
+    setForm({ ...emptyForm, ...d.form });
+    setEditingId(d.editingId);
+    setDialogOpen(true);
+  }, [selectedPropertyId, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const contactIds = contacts.map((c: any) => c.id);
   const { data: contactDocCounts = {} } = useQuery({
     queryKey: ["doc_counts_contacts", contactIds],
@@ -138,10 +166,14 @@ const HomeContacts = () => {
     setEditingId(null);
     const pref = selectedPropertyId || properties[0]?.id || "";
     setForm({ ...emptyForm, property_id: pref });
+    setDupMatch(null);
+    setDupConfirmed(false);
     setDialogOpen(true);
   };
 
   const openEditDialog = (c: any) => {
+    setDupMatch(null);
+    setDupConfirmed(false);
     setEditingId(c.id);
     setForm({
       name: c.name ?? "",
@@ -153,15 +185,23 @@ const HomeContacts = () => {
       property_id: c.property_id ?? "",
       website_url: c.website_url ?? "",
       is_preferred: !!c.is_preferred,
-      share_to_directory: c.share_to_directory ?? true,
+      share_to_directory: c.share_to_directory ?? false,
     });
     setDialogOpen(true);
   };
 
   const saveContact = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (vars?: { force?: boolean }) => {
       const validation = validateForm(contactSchema, form);
       if (!validation.success) throw new Error(validation.error);
+
+      if (!editingId && !dupConfirmed && !vars?.force) {
+        const dup = findDuplicateContact(
+          { name: form.name, phone: form.phone, email: form.email },
+          (contacts as any[]).filter((c) => c.property_id === form.property_id),
+        );
+        if (dup) { setDupMatch(dup); return "duplicate" as const; }
+      }
 
       const payload = {
         property_id: form.property_id,
@@ -184,7 +224,10 @@ const HomeContacts = () => {
         if (error) throw error;
       }
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
+      if (res === "duplicate") return;
+      setDupMatch(null);
+      setDupConfirmed(false);
       queryClient.invalidateQueries({ queryKey: ["home_contacts"] });
       notifyIfDifferent(form.property_id);
       setDialogOpen(false);
@@ -391,7 +434,7 @@ const HomeContacts = () => {
             <DialogTitle className="font-display">{editingId ? "Edit Contact" : "Add Contact"}</DialogTitle>
           </DialogHeader>
           <form
-            onSubmit={(e) => { e.preventDefault(); saveContact.mutate(); }}
+            onSubmit={(e) => { e.preventDefault(); saveContact.mutate({}); }}
             className="space-y-4"
           >
             <div className="space-y-2">
@@ -487,6 +530,18 @@ const HomeContacts = () => {
                 <Switch checked={form.share_to_directory} onCheckedChange={(v) => setForm({ ...form, share_to_directory: v })} />
               </div>
             )}
+            {dupMatch && (
+              <div role="alert" className="rounded-lg border border-accent/50 bg-accent/10 p-3 space-y-2">
+                <p className="font-body text-sm font-medium">
+                  Possible duplicate: {dupMatch.name}{dupMatch.company ? `, ${dupMatch.company}` : ""}
+                </p>
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" variant="outline" className="font-body text-xs" onClick={() => openEditDialog(dupMatch)}>Edit existing</Button>
+                  <Button type="button" size="sm" variant="outline" className="font-body text-xs"
+                    onClick={() => { setDupConfirmed(true); setDupMatch(null); saveContact.mutate({ force: true }); }}>Add anyway</Button>
+                </div>
+              </div>
+            )}
             <DialogFooter>
               <Button
                 type="submit"
@@ -523,17 +578,22 @@ const HomeContacts = () => {
         </AlertDialogContent>
       </AlertDialog>
 
-      {properties.length === 0 ? (
+      {isLoading ? (
+        <div className="space-y-6" data-testid="contacts-loading" aria-busy="true">
+          {["Contractors", "Utility Providers"].map((section) => (
+            <div key={section} className="space-y-3">
+              <div className="h-4 w-40 animate-pulse rounded bg-muted" />
+              {[1, 2].map((i) => <Card key={i} className="animate-pulse border-border/50"><CardContent className="p-4"><div className="h-16 rounded bg-muted" /></CardContent></Card>)}
+            </div>
+          ))}
+        </div>
+      ) : properties.length === 0 ? (
         <Card className="border-dashed border-2 border-border/50">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <Users className="mb-4 h-10 w-10 text-muted-foreground" />
             <p className="font-body text-sm text-muted-foreground">Add a property first to start saving contacts</p>
           </CardContent>
         </Card>
-      ) : isLoading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => <Card key={i} className="animate-pulse border-border/50"><CardContent className="p-4"><div className="h-16 rounded bg-muted" /></CardContent></Card>)}
-        </div>
       ) : visibleContacts.length === 0 && utilities.length === 0 ? (
         <div className="space-y-4">
           <Card className="border-dashed border-2 border-border/50">

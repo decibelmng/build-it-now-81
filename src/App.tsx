@@ -127,11 +127,12 @@ const App = () => {
                     <Route path="sharing" element={<PropertySharing />} />
 
                     {/* Redirects for the retired orphan routes */}
-                    <Route path="contacts" element={<Navigate to="home/contacts" replace />} />
-                    <Route path="utilities" element={<Navigate to="money/bills" replace />} />
-                    <Route path="recurring" element={<Navigate to="money/bills" replace />} />
+                    <Route path="contacts" element={<Navigate to="../home/contacts" replace />} />
+                    <Route path="contractors" element={<Navigate to="../activity/contractors" replace />} />
+                    <Route path="utilities" element={<Navigate to="../money/bills" replace />} />
+                    <Route path="recurring" element={<Navigate to="../money/bills" replace />} />
                     <Route path="analytics" element={<Navigate to="." replace />} />
-                    <Route path="contractor-submissions" element={<Navigate to="activity/contractors" replace />} />
+                    <Route path="contractor-submissions" element={<Navigate to="../activity/contractors" replace />} />
                     <Route path="export" element={<Navigate to="/account" replace />} />
                   </Route>
 
