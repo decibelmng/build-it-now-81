@@ -19,6 +19,7 @@ import {
 import { format } from "date-fns";
 import type { Tables } from "@/integrations/supabase/types";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
+import { formatDateOnly, parseDateOnly } from "@/lib/dateOnly";
 
 type Property = Tables<"properties">;
 
@@ -350,7 +351,7 @@ const PropertyTimeline = () => {
     });
   });
 
-  events.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  events.sort((a, b) => parseDateOnly(b.date).getTime() - parseDateOnly(a.date).getTime());
 
   // Apply type filter — construction is always visible
   const filteredEvents = events.filter((e) => e.type === "construction" || visibleTypes.has(e.type));
@@ -476,7 +477,7 @@ const PropertyTimeline = () => {
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
                   <span className="font-body text-xs text-muted-foreground">Date:</span>
-                  <span className="font-body text-sm">{format(new Date(selectedEvent.date), "MMM d, yyyy")}</span>
+                  <span className="font-body text-sm">{formatDateOnly(selectedEvent.date)}</span>
                 </div>
                 {selectedEvent.propertyName && (
                   <div className="flex items-center gap-2">
@@ -624,7 +625,7 @@ const PropertyTimeline = () => {
                 <div className="space-y-1.5 rounded-lg p-2 -ml-2 transition-colors group-hover:bg-secondary/50">
                   {/* Date */}
                   <p className="font-body text-xs font-medium text-muted-foreground">
-                    {format(new Date(event.date), isConstruction ? "yyyy" : "MMM d, yyyy")}
+                    {formatDateOnly(event.date, isConstruction ? "yyyy" : "MMM d, yyyy")}
                   </p>
 
                   {/* Title + thumbnail */}

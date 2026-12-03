@@ -15,6 +15,7 @@ import ComponentBackfillCard from "./ComponentBackfillCard";
 import RegistryMigrationCard from "./RegistryMigrationCard";
 import AnalyticsInsights from "./AnalyticsInsights";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
+import { formatDateOnly, logActivityDate } from "@/lib/dateOnly";
 
 
 const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => void }) => {
@@ -39,9 +40,10 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []).sort((a, b) => {
-        const dateA = a.scheduled_date || a.completed_date || a.created_at;
-        const dateB = b.scheduled_date || b.completed_date || b.created_at;
-        return new Date(dateB).getTime() - new Date(dateA).getTime();
+        const dateA = logActivityDate(a) || a.created_at.slice(0, 10);
+        const dateB = logActivityDate(b) || b.created_at.slice(0, 10);
+        if (dateA !== dateB) return dateA < dateB ? 1 : -1;
+        return a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0;
       });
     },
     enabled: !!user,
@@ -318,7 +320,7 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
                       <p className="font-body text-sm font-medium truncate">{log.title}</p>
                       <p className="font-body text-xs text-muted-foreground">
                         {log.properties?.name && <span>{log.properties.name} · </span>}
-                        {format(parseISO(log.created_at), "MMM d, yyyy")}
+                        {logActivityDate(log) ? formatDateOnly(logActivityDate(log)) : format(parseISO(log.created_at), "MMM d, yyyy")}
                         {log.cost ? ` · $${Number(log.cost).toLocaleString()}` : ""}
                       </p>
                     </div>

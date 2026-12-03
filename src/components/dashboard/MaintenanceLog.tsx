@@ -26,7 +26,7 @@ import { maintenanceLogSchema, validateForm, validateFiles } from "@/lib/schemas
 import LinkedDocuments from "@/components/dashboard/documents/LinkedDocuments";
 import ExpenseTypeField from "@/components/dashboard/ExpenseTypeField";
 import BulkClassifyDialog from "@/components/dashboard/BulkClassifyDialog";
-import { useCostBasisAggregated } from "@/hooks/useCostBasisSummary";
+import { useCostBasisForProperty } from "@/hooks/useCostBasisSummary";
 import { matchLogToComponent } from "@/lib/componentMatcher";
 import ComponentUpdateSheet from "@/components/dashboard/ComponentUpdateSheet";
 import PropertyFilterBar from "@/components/dashboard/PropertyFilterBar";
@@ -38,6 +38,8 @@ import { setPendingInventoryAction } from "@/lib/pendingInventoryAction";
 import { SignedImage } from "@/components/dashboard/SignedImage";
 import { useCanEditAnyProperty } from "@/hooks/useAccessRole";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
+import { formatDateOnly, todayDateOnly } from "@/lib/dateOnly";
+import { componentPromptSystem } from "@/lib/componentPrompt";
 
 type Property = Tables<"properties">;
 
@@ -51,6 +53,14 @@ const legacyCategories = [
   { value: "appliance", label: "Appliance" },
   { value: "general", label: "General" },
 ];
+
+// Human-readable label for any stored category value (registry keys + legacy values)
+const categoryLabel = (value: string | null | undefined): string => {
+  if (!value) return "General";
+  return SYSTEMS_CATALOG.find((s) => s.key === value)?.label
+    ?? legacyCategories.find((c) => c.value === value)?.label
+    ?? value.replace(/_/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
+};
 
 const scopes = [
   { value: "routine", label: "Routine" },
@@ -77,10 +87,13 @@ const vendorRoles = [
 
 const emptyForm = { title: "", description: "", category: "general", property_id: "", cost: "", scheduled_date: "", contact_id: "", status: "pending", scope: "routine", expense_type: "repair", tax_notes: "", completed_date: "" };
 
-const MaintenanceCostBar = () => {
-  const { data: costBasis } = useCostBasisAggregated();
-  if (!costBasis) return null;
-  const { totalImprovements, totalRepairs, improvementCount, repairCount } = costBasis;
+const MaintenanceCostBar = ({ propertyId }: { propertyId: string | undefined }) => {
+  const { data: summary } = useCostBasisForProperty(propertyId);
+  if (!summary) return null;
+  const totalImprovements = Number(summary.total_improvements ?? 0);
+  const totalRepairs = Number(summary.total_repairs ?? 0);
+  const improvementCount = Number(summary.improvement_count ?? 0);
+  const repairCount = Number(summary.repair_count ?? 0);
   if (totalImprovements === 0 && totalRepairs === 0) return null;
   const fmt = (n: number) => `$${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
   return (
@@ -130,6 +143,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
     componentId: string | null;
     componentName: string | null;
     componentType: string | null;
+    systemLabel: string | null;
     isNewComponent: boolean;
     logDate: string;
     logCost: string;
@@ -424,7 +438,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       if (image_url !== undefined) payload.image_url = image_url;
 
       if (form.status === "completed") {
-        payload.completed_date = form.completed_date || form.scheduled_date || new Date().toISOString().split("T")[0];
+        payload.completed_date = form.completed_date || form.scheduled_date || todayDateOnly();
       }
 
       let logId = editingId;
@@ -455,6 +469,9 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
           expense_type: form.expense_type,
           tax_notes: form.tax_notes || null,
           component_id: component_id || null,
+          status: form.status,
+          completed_date: form.status === "completed" ? (form.completed_date || form.scheduled_date || todayDateOnly()) : null,
+          system_key: (payload.system_key as string | undefined) ?? null,
         }).select("id").single();
         if (error) throw error;
         logId = newLog.id;
@@ -515,17 +532,18 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
         contactName = newVendor.name;
       }
 
-      return { logId: logId!, component_id, matchResult, contactName };
+      const promptSystem = componentPromptSystem(form.category, form.expense_type, form.cost, propRegistry as any);
+      return { logId: logId!, component_id, matchResult, contactName, promptSystem };
     },
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ["maintenance_logs"] });
+      invalidateLogTotals();
       queryClient.invalidateQueries({ queryKey: ["home_contacts"] });
       queryClient.invalidateQueries({ queryKey: ["maintenance_logs_for_contacts"] });
       queryClient.invalidateQueries({ queryKey: ["home_items"] });
       notifyIfDifferent(form.property_id);
       setOpen(false);
 
-      const shouldShowSheet = result.component_id || result.matchResult;
+      const shouldShowSheet = !!result.promptSystem && (result.component_id || result.matchResult);
       if (shouldShowSheet && !editingId) {
         const matchedComp = result.component_id
           ? homeComponents.find((c) => c.id === result.component_id)
@@ -538,6 +556,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
           componentId: result.component_id || result.matchResult?.componentId || null,
           componentName: matchedComp?.name || result.matchResult?.componentType || null,
           componentType: matchedComp?.category || result.matchResult?.componentType || null,
+          systemLabel: result.promptSystem,
           isNewComponent: result.matchResult?.isNewComponent ?? false,
           logDate: form.scheduled_date,
           logCost: form.cost,
@@ -577,17 +596,24 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
     },
   });
 
+  // Refresh every view fed by maintenance logs (log list, totals bar, dashboard, cost basis, timeline)
+  const invalidateLogTotals = () => {
+    for (const key of ["maintenance_logs", "maintenance_logs_overview", "cost_basis_summary", "cost_basis_improvements_chart", "property_timeline"]) {
+      queryClient.invalidateQueries({ queryKey: [key] });
+    }
+  };
+
   const updateStatus = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
       const update: Record<string, unknown> = { status };
       if (status === "completed") {
         const log = (logs as any[] | undefined)?.find((l) => l.id === id);
-        update.completed_date = log?.completed_date || log?.scheduled_date || new Date().toISOString().split("T")[0];
+        update.completed_date = log?.completed_date || log?.scheduled_date || todayDateOnly();
       }
       const { error } = await supabase.from("maintenance_logs").update(update).eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["maintenance_logs"] }),
+    onSuccess: () => invalidateLogTotals(),
   });
 
   const deleteLog = useMutation({
@@ -596,7 +622,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["maintenance_logs"] });
+      invalidateLogTotals();
       toast({ title: "Maintenance log deleted" });
     },
     onError: (err: Error) => toast({ title: "Error", description: err.message, variant: "destructive" }),
@@ -619,7 +645,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
         </div>
       )}
 
-      <MaintenanceCostBar />
+      <MaintenanceCostBar propertyId={selectedPropertyId} />
 
       <div className="mb-6 flex items-center justify-between gap-2 flex-wrap">
         <div>
@@ -688,7 +714,11 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
               </div>
               <div className="space-y-2">
                 <Label className="font-body">Scheduled</Label>
-                <DateField value={form.scheduled_date} onChange={(v) => setForm({ ...form, scheduled_date: v })} className="font-body" />
+                <DateField value={form.scheduled_date} onChange={(v) => setForm((f) => {
+                  if (editingId) return { ...f, scheduled_date: v };
+                  const past = !!v && v <= todayDateOnly();
+                  return { ...f, scheduled_date: v, status: past ? "completed" : "pending", completed_date: past ? v : "" };
+                })} className="font-body" />
               </div>
             </div>
 
@@ -942,10 +972,9 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
               </Select>
             </div>
 
-            {editingId && (
-              <div className="space-y-2">
+            <div className="space-y-2">
                 <Label className="font-body">Status</Label>
-                <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v })}>
+                <Select value={form.status} onValueChange={(v) => setForm({ ...form, status: v, completed_date: v === "completed" ? (form.completed_date || form.scheduled_date || todayDateOnly()) : form.completed_date })}>
                   <SelectTrigger className="font-body"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="pending" className="font-body">Pending</SelectItem>
@@ -954,7 +983,6 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                   </SelectContent>
                 </Select>
               </div>
-            )}
 
             {form.status === "completed" && (
               <div className="space-y-2">
@@ -997,6 +1025,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
           componentId={sheetData.componentId}
           componentName={sheetData.componentName}
           componentType={sheetData.componentType}
+          systemLabel={sheetData.systemLabel}
           isNewComponent={sheetData.isNewComponent}
           propertyId={sheetData.propertyId}
           existingComponent={sheetData.componentId ? homeComponents.find((c) => c.id === sheetData.componentId) : null}
@@ -1083,7 +1112,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                           )}
                         </div>
                         <p className="font-body text-xs text-muted-foreground">
-                          {log.properties?.name} · {legacyCategories.find((c) => c.value === log.category)?.label ?? log.category}
+                          {log.properties?.name} · {categoryLabel(log.category)}
                           {log.cost ? ` · $${Number(log.cost).toFixed(2)}` : ""}
                         </p>
                         {log.home_contacts && (
@@ -1094,12 +1123,12 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                         )}
                         {log.status === "completed" && log.completed_date && (
                           <p className="mt-0.5 font-body text-xs text-muted-foreground">
-                            Completed: {format(new Date(log.completed_date + "T00:00:00"), "MMM d, yyyy")}
+                            Completed: {formatDateOnly(log.completed_date)}
                           </p>
                         )}
                         {log.scheduled_date && log.status !== "completed" && (
                           <p className="mt-0.5 font-body text-xs text-muted-foreground">
-                            Scheduled: {format(new Date(log.scheduled_date), "MMM d, yyyy")}
+                            Scheduled: {formatDateOnly(log.scheduled_date)}
                           </p>
                         )}
                       </div>

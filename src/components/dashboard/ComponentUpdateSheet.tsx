@@ -43,6 +43,8 @@ interface ComponentUpdateSheetProps {
   componentId: string | null;
   componentName: string | null;
   componentType: string | null;
+  /** Home system named in the title, e.g. "Plumbing" */
+  systemLabel?: string | null;
   isNewComponent: boolean;
   propertyId: string;
   existingComponent?: {
@@ -59,7 +61,7 @@ interface ComponentUpdateSheetProps {
 
 const ComponentUpdateSheet = ({
   open, onOpenChange, logId, logDate, logCost, logContactName,
-  componentId, componentName, componentType, isNewComponent, propertyId,
+  componentId, componentName, componentType, systemLabel, isNewComponent, propertyId,
   existingComponent,
 }: ComponentUpdateSheetProps) => {
   const { user } = useAuth();
@@ -90,7 +92,9 @@ const ComponentUpdateSheet = ({
   const projectedCompleteness = calculateComponentCompleteness(projectedComponent);
   const improvementPct = Math.max(0, projectedCompleteness - currentCompleteness);
 
-  const header = getHeader(componentType);
+  const header = systemLabel
+    ? { ...getHeader(componentType), title: `Nice! Want to update your ${systemLabel} record?` }
+    : getHeader(componentType);
   const displayName = componentName || componentType || "Component";
 
   const handleUpdate = async () => {
