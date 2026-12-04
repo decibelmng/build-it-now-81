@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,7 @@ const propertyTypes = [
 ];
 
 interface OnboardingWizardProps {
-  onComplete: () => void;
+  onComplete: (propertyId?: string | null) => void;
 }
 
 const OnboardingWizard = ({ onComplete }: OnboardingWizardProps) => {
@@ -33,6 +33,17 @@ const OnboardingWizard = ({ onComplete }: OnboardingWizardProps) => {
   const queryClient = useQueryClient();
   const [step, setStep] = useState(0);
   const [createdPropertyId, setCreatedPropertyId] = useState<string | null>(null);
+  const { data: existingCount = 0 } = useQuery({
+    queryKey: ["onboarding_existing_property_count", user?.id],
+    queryFn: async () => {
+      const { count, error } = await supabase.from("properties").select("id", { count: "exact", head: true });
+      if (error) throw error;
+      return count ?? 0;
+    },
+    enabled: !!user,
+    staleTime: Infinity,
+  });
+  const hasExisting = existingCount > 0;
   const [form, setForm] = useState({
     name: "", address: "", city: "", state: "", zip: "",
     residency_type: "owned" as ResidencyType,
@@ -72,6 +83,7 @@ const OnboardingWizard = ({ onComplete }: OnboardingWizardProps) => {
     onSuccess: (propertyId: string) => {
       setCreatedPropertyId(propertyId);
       queryClient.invalidateQueries({ queryKey: ["properties"] });
+      queryClient.invalidateQueries({ queryKey: ["reachable_properties"] });
       setSystemsRegistry(getDefaultRegistry(form.property_type, bathroomCount, form.residency_type));
       setStep(2);
     },
@@ -94,6 +106,7 @@ const OnboardingWizard = ({ onComplete }: OnboardingWizardProps) => {
 
       queryClient.invalidateQueries({ queryKey: ["properties"] });
       queryClient.invalidateQueries({ queryKey: ["home_items"] });
+      queryClient.invalidateQueries({ queryKey: ["reachable_properties"] });
       setStep(3);
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" });
@@ -119,10 +132,10 @@ const OnboardingWizard = ({ onComplete }: OnboardingWizardProps) => {
               onClick={() => setStep(1)}
               className="rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body font-semibold px-8"
             >
-              Add My First Property <ArrowRight className="ml-2 h-4 w-4" />
+              {hasExisting ? "Add Property" : "Add My First Property"} <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
             <button
-              onClick={onComplete}
+              onClick={() => onComplete(createdPropertyId)}
               className="mt-4 font-body text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
               Skip for now
@@ -192,7 +205,7 @@ const OnboardingWizard = ({ onComplete }: OnboardingWizardProps) => {
               Your property has been added. You can now start logging maintenance, uploading documents, and tracking costs.
             </p>
             <Button
-              onClick={onComplete}
+              onClick={() => onComplete(createdPropertyId)}
               className="rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body font-semibold px-8"
             >
               Go to Dashboard <ArrowRight className="ml-2 h-4 w-4" />
@@ -208,7 +221,7 @@ const OnboardingWizard = ({ onComplete }: OnboardingWizardProps) => {
     <div className="flex min-h-[60vh] items-center justify-center">
       <Card className="max-w-lg w-full border-border/50 shadow-premium">
         <CardContent className="p-6">
-          <h2 className="mb-1 font-display text-xl font-bold">Add Your First Property</h2>
+          <h2 className="mb-1 font-display text-xl font-bold">{hasExisting ? "Add a Property" : "Add Your First Property"}</h2>
           <p className="mb-5 font-body text-sm text-muted-foreground">Tell us about your home</p>
           <form
             onSubmit={(e) => { e.preventDefault(); addProperty.mutate(); }}
@@ -329,7 +342,7 @@ const OnboardingWizard = ({ onComplete }: OnboardingWizardProps) => {
               </div>
             </div>
             <div className="flex gap-3 pt-2">
-              <Button type="button" variant="outline" onClick={onComplete} className="rounded-full font-body">Skip</Button>
+              <Button type="button" variant="outline" onClick={() => onComplete(createdPropertyId)} className="rounded-full font-body">Skip</Button>
               <Button type="submit" className="flex-1 rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body font-semibold" disabled={addProperty.isPending}>
                 {addProperty.isPending ? "Adding..." : "Add Property"}
               </Button>

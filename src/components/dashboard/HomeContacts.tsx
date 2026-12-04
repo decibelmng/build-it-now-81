@@ -59,7 +59,7 @@ const HomeContacts = () => {
   const queryClient = useQueryClient();
   const canEditAny = useCanEditAnyProperty();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const { selectedPropertyId, notifyIfDifferent } = useCurrentProperty();
+  const { selectedPropertyId, activePropertyId, notifyIfDifferent } = useCurrentProperty();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ContactForm>(emptyForm);
   const [expandedContact, setExpandedContact] = useState<string | null>(null);
@@ -95,11 +95,12 @@ const HomeContacts = () => {
   });
 
   const { data: utilities = [], isPending: utilitiesPending } = useQuery({
-    queryKey: ["property_utilities_contacts", user?.id],
+    queryKey: ["property_utilities_contacts", user?.id, activePropertyId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("property_utilities")
         .select("id, provider_name, service_type, contact_name, contact_phone, contact_email, monthly_cost, vendor_url, property_id, properties(name)")
+        .eq("property_id", activePropertyId!)
         .order("provider_name");
       if (error) throw error;
       return data;

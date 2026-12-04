@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Progress } from "@/components/ui/progress";
 import { Info } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import { CATEGORY_GROUPS, CATEGORY_LABELS } from "./constants";
 import { UNIVERSAL_FILE_ACCEPT, isImageFile, fileTypeLabel } from "@/lib/fileUploadConstants";
 import FilePicker from "@/components/ui/file-picker";
@@ -398,11 +399,13 @@ const DocumentUploadDialog = ({ open, onOpenChange, properties, onComplete, defa
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { activePropertyId } = useCurrentProperty();
+  const defaultPropertyId = activePropertyId || (properties.length === 1 ? properties[0]?.id || "" : "");
   const [files, setFiles] = useState<File[]>([]);
   const [step, setStep] = useState<Step>("upload");
   const [uploadedDocId, setUploadedDocId] = useState("");
   const [form, setForm] = useState({
-    property_id: properties.length === 1 ? properties[0]?.id || "" : "",
+    property_id: defaultPropertyId,
     category: defaultCategory || "other",
     title: "",
     description: "",
@@ -485,7 +488,7 @@ const DocumentUploadDialog = ({ open, onOpenChange, properties, onComplete, defa
     onOpenChange(false);
     setFiles([]);
     setForm({
-      property_id: properties.length === 1 ? properties[0]?.id || "" : "",
+      property_id: defaultPropertyId,
       category: "other",
       title: "",
       description: "",

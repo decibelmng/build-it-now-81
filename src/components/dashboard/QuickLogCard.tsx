@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +12,7 @@ import { CalendarIcon, Zap } from "lucide-react";
 import { format } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 
 const categories = [
   "general", "plumbing", "electrical", "hvac", "roofing",
@@ -27,19 +28,11 @@ const QuickLogCard = () => {
   const [cost, setCost] = useState("");
   const [category, setCategory] = useState("general");
 
-  const { data: properties = [] } = useQuery({
-    queryKey: ["properties", user?.id],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("properties").select("id, name").order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!user,
-  });
+  const { activePropertyId } = useCurrentProperty();
 
   const mutation = useMutation({
     mutationFn: async () => {
-      if (!properties[0]) throw new Error("No property");
+      if (!activePropertyId) throw new Error("No property");
       const dateStr = format(date, "yyyy-MM-dd");
       const { error } = await supabase.from("maintenance_logs").insert({
         title,
@@ -48,7 +41,7 @@ const QuickLogCard = () => {
         scheduled_date: dateStr,
         completed_date: dateStr,
         cost: cost ? parseFloat(cost) : null,
-        property_id: properties[0].id,
+        property_id: activePropertyId,
         user_id: user!.id,
       });
       if (error) throw error;
@@ -67,7 +60,7 @@ const QuickLogCard = () => {
     },
   });
 
-  if (properties.length === 0) return null;
+  if (!activePropertyId) return null;
 
   return (
     <Card className="mb-8 border-border/50">

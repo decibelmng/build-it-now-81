@@ -6,8 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Home, Wrench, DollarSign, Clock, CheckCircle2, AlertTriangle, FileText, Users, TrendingUp, X, Shield, Sparkles, ArrowUpRight, Receipt } from "lucide-react";
 import { format, parseISO } from "date-fns";
-import { useCostBasisAggregated } from "@/hooks/useCostBasisSummary";
-import { usePropertyEquity } from "@/hooks/usePropertyEquity";
+import { useCostBasisForProperty } from "@/hooks/useCostBasisSummary";
+import { usePropertyEquityForProperty } from "@/hooks/usePropertyEquity";
 import QuickStartChecklist from "./QuickStartChecklist";
 import QuickLogCard from "./QuickLogCard";
 import WarrantyAlerts from "./WarrantyAlerts";
@@ -69,7 +69,7 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
     enabled: !!user,
   });
 
-  const { selectedPropertyId } = useCurrentProperty();
+  const { selectedPropertyId, activePropertyId } = useCurrentProperty();
   const scopeFilter = <T extends { property_id?: string | null }>(rows: T[]) =>
     selectedPropertyId ? rows.filter((r) => r.property_id === selectedPropertyId) : [];
 
@@ -86,23 +86,34 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
   const fmtCurrency = (n: number) =>
     `$${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 
-  const { data: equityData = [] } = usePropertyEquity();
-  const { data: costBasis } = useCostBasisAggregated();
+  const { data: equity } = usePropertyEquityForProperty(activePropertyId ?? undefined);
+  const { data: basisRow } = useCostBasisForProperty(activePropertyId ?? undefined);
+  const activeProperty: any = properties.find((p: any) => p.id === activePropertyId);
 
   const [dismissedBanner, setDismissedBanner] = useState(false);
   const hasCosts = totalSpent > 0;
-  const hasPurchasePrice = costBasis?.hasPurchasePrice ?? false;
+  const purchasePrice = Number(basisRow?.purchase_price ?? equity?.purchase_price) || 0;
+  const purchaseDate = basisRow?.purchase_date ?? equity?.purchase_date ?? null;
+  const hasPurchasePrice = (basisRow?.purchase_price ?? equity?.purchase_price) != null;
+  const isFuturePurchase = !!purchaseDate && purchaseDate > format(new Date(), "yyyy-MM-dd");
+  const closingLabel = isFuturePurchase ? `Closing ${format(parseISO(purchaseDate!), "MMM d, yyyy")}` : null;
   const showOnboardingBanner = hasCosts && !hasPurchasePrice && !dismissedBanner;
 
-  // Aggregate equity across all properties
-  const totalValue = equityData.reduce((s, e) => s + (Number(e.current_estimated_value) || 0), 0);
-  const totalEquity = equityData.reduce((s, e) => s + (Number(e.estimated_equity) || 0), 0);
-  const totalAppreciation = equityData.reduce((s, e) => s + (Number(e.appreciation) || 0), 0);
-  const totalPurchasePrice = equityData.reduce((s, e) => s + (Number(e.purchase_price) || 0), 0);
+  const costBasis = {
+    totalPurchasePrice: purchasePrice,
+    totalImprovements: Number(basisRow?.total_improvements) || 0,
+    totalAdjustedBasis: Number(basisRow?.adjusted_basis) || 0,
+    improvementCount: Number(basisRow?.improvement_count) || 0,
+    earliestPurchaseDate: purchaseDate,
+  };
+
+  // Active property only
+  const totalValue = Number(equity?.current_estimated_value) || 0;
+  const totalEquity = Number(equity?.estimated_equity) || 0;
+  const totalAppreciation = isFuturePurchase ? 0 : Number(equity?.appreciation) || 0;
+  const totalPurchasePrice = purchasePrice;
   const appreciationPct = totalPurchasePrice > 0 ? (totalAppreciation / totalPurchasePrice) * 100 : 0;
-  const hasFinancialData = equityData.some(
-    (e) => e.purchase_price != null || e.current_estimated_value != null
-  );
+  const hasFinancialData = !!equity && (equity.purchase_price != null || equity.current_estimated_value != null);
 
   const financialCards = hasFinancialData
     ? [
@@ -120,14 +131,14 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
         },
         {
           label: "Appreciation",
-          value: totalAppreciation !== 0
+          value: isFuturePurchase ? "—" : totalAppreciation !== 0
             ? `${totalAppreciation > 0 ? "+" : ""}${fmtCurrency(totalAppreciation)}`
             : "$0",
-          subValue: totalPurchasePrice > 0
+          subValue: !isFuturePurchase && totalPurchasePrice > 0
             ? `(${appreciationPct > 0 ? "+" : ""}${appreciationPct.toFixed(1)}%)`
             : undefined,
           icon: ArrowUpRight,
-          color: totalAppreciation >= 0 ? "text-sage" : "text-destructive",
+          color: isFuturePurchase ? "text-muted-foreground" : totalAppreciation >= 0 ? "text-sage" : "text-destructive",
         },
         {
           label: "Cost Basis",
@@ -223,6 +234,7 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
                 <div>
                   <p className="font-body text-xs text-muted-foreground">Purchase Price</p>
                   <p className="font-display text-lg font-bold">{fmtCurrency(costBasis!.totalPurchasePrice)}</p>
+                  {closingLabel && <p className="font-body text-[11px] text-muted-foreground">{closingLabel}</p>}
                 </div>
                 <div>
                   <p className="font-body text-xs text-muted-foreground">Total Improvements</p>
@@ -235,7 +247,7 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
               </div>
               <p className="font-body text-xs text-muted-foreground">
                 {costBasis!.improvementCount} capital improvement{costBasis!.improvementCount !== 1 ? "s" : ""} totaling {fmtCurrency(costBasis!.totalImprovements)}
-                {costBasis!.earliestPurchaseDate ? ` since ${format(parseISO(costBasis!.earliestPurchaseDate), "MMM yyyy")}` : ""}
+                {costBasis!.earliestPurchaseDate && !isFuturePurchase ? ` since ${format(parseISO(costBasis!.earliestPurchaseDate), "MMM yyyy")}` : ""}
               </p>
             </>
           ) : (
@@ -279,10 +291,10 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
       </div>
 
       {/* Registry Migration Card */}
-      {properties[0]?.id && <RegistryMigrationCard propertyId={properties[0].id} bathroomCount={(properties[0] as any).bathrooms || undefined} onNavigate={(s) => onNavigate?.(s)} />}
+      {activePropertyId && <RegistryMigrationCard propertyId={activePropertyId} bathroomCount={activeProperty?.bathrooms || undefined} onNavigate={(s) => onNavigate?.(s)} />}
 
       {/* Component Backfill Card */}
-      <ComponentBackfillCard propertyId={properties[0]?.id} onNavigate={(s) => onNavigate?.(s)} />
+      <ComponentBackfillCard propertyId={activePropertyId ?? undefined} onNavigate={(s) => onNavigate?.(s)} />
 
       {/* Quick Log */}
       <QuickLogCard />

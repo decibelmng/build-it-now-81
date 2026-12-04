@@ -1,4 +1,5 @@
 import { useAuth } from "@/hooks/useAuth";
+import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,9 +12,10 @@ interface WarrantyAlertsProps {
 
 const WarrantyAlerts = ({ onNavigate }: WarrantyAlertsProps) => {
   const { user } = useAuth();
+  const { activePropertyId } = useCurrentProperty();
 
   const { data: expiringItems = [] } = useQuery({
-    queryKey: ["warranty_alerts", user?.id],
+    queryKey: ["warranty_alerts", user?.id, activePropertyId],
     queryFn: async () => {
       const now = new Date();
       const future = new Date();
@@ -22,6 +24,7 @@ const WarrantyAlerts = ({ onNavigate }: WarrantyAlertsProps) => {
       const { data, error } = await supabase
         .from("home_items")
         .select("id, name, category, warranty_expiry")
+        .eq("property_id", activePropertyId!)
         .eq("status", "active")
         .not("warranty_expiry", "is", null)
         .lte("warranty_expiry", future.toISOString().split("T")[0])
