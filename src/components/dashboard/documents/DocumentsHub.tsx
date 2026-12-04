@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { FileText, Upload, LayoutGrid, List, Star, GroupIcon, Wrench, User, Package, Wind } from "lucide-react";
@@ -31,7 +32,8 @@ const DocumentsHub = () => {
   const [view, setView] = useState<"grid" | "list">("grid");
   const [groupMode, setGroupMode] = useState<"none" | "category" | "system">("none");
   const [filters, setFilters] = useState<Filters>({ ...DEFAULT_FILTERS });
-  const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const [selectedDocId, setSelectedDocId] = useState<string | null>(() => searchParams.get("doc"));
   const [uploadOpen, setUploadOpen] = useState(false);
   const [page, setPage] = useState(0);
 
@@ -174,9 +176,19 @@ const DocumentsHub = () => {
     enabled: !!user,
   });
 
-  const selectedDoc = selectedDocId
+  const listedDoc = selectedDocId
     ? [...importantDocs, ...documents].find((d: any) => d.id === selectedDocId) || null
     : null;
+  // Deep link (?doc=) to a document that isn't on the current page of results.
+  const { data: linkedDoc = null } = useQuery({
+    queryKey: ["documents_hub_single", selectedDocId],
+    queryFn: async () => {
+      const { data } = await supabase.from("documents").select("*").eq("id", selectedDocId!).maybeSingle();
+      return data;
+    },
+    enabled: !!selectedDocId && !listedDoc,
+  });
+  const selectedDoc = listedDoc || (linkedDoc && linkedDoc.id === selectedDocId ? linkedDoc : null);
 
   const activeFilterCount = getActiveFilterCount(filters);
 

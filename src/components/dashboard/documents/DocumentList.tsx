@@ -1,3 +1,4 @@
+import { deleteDocumentWithFile } from "@/lib/photos";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
@@ -64,9 +65,7 @@ const DocumentList = ({ docs, onSelect }: Props) => {
 
   const deleteMut = useMutation({
     mutationFn: async (doc: any) => {
-      await supabase.storage.from(getStorageBucket(doc)).remove([doc.file_path]);
-      const { error } = await supabase.from("documents").delete().eq("id", doc.id);
-      if (error) throw error;
+      await deleteDocumentWithFile(doc);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["documents_hub"] });

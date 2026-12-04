@@ -27,3 +27,7 @@
 - Owner/tax-preparer report lives in `src/lib/basisReport.ts` (includes prices, paid-with, tax notes; never uses buyerSafe filters); basis = `expense_type='capital_improvement'`, else scope improvement/major_repair; why: one rule for basis vs. not-in-basis.
 - Appraisals and inspections are never embedded in any appendix, only listed by name; why: they are not basis evidence.
 - Receipt appendix machinery (loading, bands, two-pass pages, links, footer) is shared in `src/lib/pdfReceipts.ts` for every report PDF; why: buyer packet and basis report must behave the same.
+
+## Photos
+- Photos are `documents` rows (display_type photo or image/* file); helpers, cover choice and the shared delete live in `src/lib/photos.ts`; why: no separate photo table, one delete path with Documents.
+- Cover photo is `properties.cover_photo_document_id`, set only via `set_property_cover_photo` RPC; a trigger requires the document to belong to that property; why: editors lack direct update on properties.

@@ -1,3 +1,4 @@
+import { usePropertyCovers } from "@/hooks/usePropertyCovers";
 import { lazy, Suspense } from "react";
 import { Link } from "react-router-dom";
 import { Home, Plus } from "lucide-react";
@@ -10,6 +11,7 @@ const PortfolioRollup = lazy(() => import("@/components/dashboard/PortfolioRollu
 
 const Portfolio = () => {
   const { data: properties = [], isLoading } = useReachableProperties();
+  const { data: covers = {} } = usePropertyCovers(properties.map((p) => p.id));
 
   return (
     <div className="min-h-screen bg-background">
@@ -44,7 +46,7 @@ const Portfolio = () => {
                   className="rounded-lg border border-border bg-card px-4 py-3 hover:border-accent transition-colors"
                 >
                   <div className="flex items-center gap-2">
-                    <Home className="h-4 w-4 text-accent shrink-0" />
+                    {covers[p.id] ? <img src={covers[p.id]} alt="" className="h-10 w-10 shrink-0 rounded object-cover" /> : <Home className="h-4 w-4 text-accent shrink-0" />}
                     <span className="font-body font-medium truncate">{getPropertyDisplayName(p)}</span>
                   </div>
                 </Link>

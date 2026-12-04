@@ -36,6 +36,7 @@ const HomeContacts = lazy(() => import("@/components/dashboard/HomeContacts"));
 const MaintenanceLog = lazy(() => import("@/components/dashboard/MaintenanceLog"));
 const PropertyTimeline = lazy(() => import("@/components/dashboard/PropertyTimeline"));
 const ActivityContractors = lazy(() => import("./pages/routes/ActivityContractors"));
+const PhotoGallery = lazy(() => import("@/components/dashboard/photos/PhotoGallery"));
 const DocumentsHub = lazy(() => import("@/components/dashboard/documents/DocumentsHub"));
 const SavingsTracking = lazy(() => import("@/components/dashboard/SavingsTracking"));
 const TaxInvestmentPage = lazy(() => import("@/components/dashboard/TaxInvestmentPage"));
@@ -123,6 +124,7 @@ const App = () => {
                     <Route path="money/tax" element={<TaxInvestmentPage view="tax" />} />
                     <Route path="money/bills" element={<MoneyBills />} />
 
+                    <Route path="photos" element={<PhotoGallery />} />
                     <Route path="documents" element={<DocumentsHub />} />
                     <Route path="sharing" element={<PropertySharing />} />
 

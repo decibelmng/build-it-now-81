@@ -37,6 +37,10 @@ export const CATEGORY_GROUPS: Record<string, { label: string; categories: string
     label: "Inventory",
     categories: ["inventory_photo", "inventory_document"],
   },
+  photos: {
+    label: "Photos",
+    categories: ["property_photo", "listing_photo"],
+  },
   other: {
     label: "Other",
     categories: ["other"],
@@ -82,6 +86,8 @@ export const CATEGORY_LABELS: Record<string, string> = {
   maintenance_document: "Maintenance Document",
   inventory_photo: "Inventory Photo",
   inventory_document: "Inventory Document",
+  property_photo: "Property Photo",
+  listing_photo: "Listing Photo",
   other: "Other",
 };
 

@@ -1007,6 +1007,7 @@ export type Database = {
           bathrooms: number | null
           bedrooms: number | null
           city: string | null
+          cover_photo_document_id: string | null
           created_at: string
           current_estimated_value: number | null
           home_office_sqft: number | null
@@ -1054,6 +1055,7 @@ export type Database = {
           bathrooms?: number | null
           bedrooms?: number | null
           city?: string | null
+          cover_photo_document_id?: string | null
           created_at?: string
           current_estimated_value?: number | null
           home_office_sqft?: number | null
@@ -1100,6 +1102,7 @@ export type Database = {
           bathrooms?: number | null
           bedrooms?: number | null
           city?: string | null
+          cover_photo_document_id?: string | null
           created_at?: string
           current_estimated_value?: number | null
           home_office_sqft?: number | null
@@ -1140,6 +1143,13 @@ export type Database = {
           zip?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "properties_cover_photo_document_id_fkey"
+            columns: ["cover_photo_document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "properties_mortgage_document_id_fkey"
             columns: ["mortgage_document_id"]
@@ -2134,6 +2144,10 @@ export type Database = {
       redeem_beta_code: { Args: { p_code: string }; Returns: Json }
       set_directory_sharing: {
         Args: { p_enabled: boolean }
+        Returns: undefined
+      }
+      set_property_cover_photo: {
+        Args: { p_document_id: string; p_property_id: string }
         Returns: undefined
       }
       slugify_property_text: { Args: { p_text: string }; Returns: string }

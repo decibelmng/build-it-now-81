@@ -64,6 +64,13 @@
       "when": 1796324976556,
       "tag": "0008_maintenance_buyer_note",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796403823857,
+      "tag": "0009_property_cover_photo",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,7 @@ export const SECTION_SUBPATH: Record<string, string> = {
   timeline: "activity/timeline",
   "contractor-links": "activity/contractors",
   documents: "documents",
+  photos: "photos",
   savings: "money/forecast",
   equity: "money/equity",
   basis: "money/basis",

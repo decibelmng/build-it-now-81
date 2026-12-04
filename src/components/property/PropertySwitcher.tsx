@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, Check, Home, Plus, Search } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
+import { usePropertyCovers } from "@/hooks/usePropertyCovers";
 import { getPropertyDisplayName, getPropertyShortName } from "@/lib/propertyDisplay";
 import { replaceSlugInPath } from "@/lib/propertyRoutes";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,9 @@ const PropertySwitcher = ({ className }: PropertySwitcherProps) => {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("");
+  const { data: covers = {} } = usePropertyCovers(properties.map((p) => p.id));
+  const thumb = (id: string | null | undefined, cls = "h-5 w-5") =>
+    id && covers[id] ? <img src={covers[id]} alt="" className={cn(cls, "shrink-0 rounded object-cover")} /> : null;
 
   const filtered = useMemo(() => {
     if (!filter.trim()) return properties;
@@ -61,7 +65,7 @@ const PropertySwitcher = ({ className }: PropertySwitcherProps) => {
           )}
         >
           <span className="flex min-w-0 items-center gap-2">
-            <Home className="h-4 w-4 shrink-0 text-accent" />
+            {thumb(activePropertyId) || <Home className="h-4 w-4 shrink-0 text-accent" />}
             <span className="truncate">{label}</span>
           </span>
           <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
@@ -107,6 +111,7 @@ const PropertySwitcher = ({ className }: PropertySwitcherProps) => {
                     className={cn("font-body text-sm", archivedGroup && "text-muted-foreground")}
                   >
                     <Check className={cn("mr-2 h-4 w-4", active ? "opacity-100" : "opacity-0")} />
+                    {thumb(p.id, "mr-2 h-6 w-6")}
                     <span className="truncate">{getPropertyDisplayName(p)}</span>
                     {p.ownership_status === "sold" && <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">Sold</span>}
                   </DropdownMenuItem>

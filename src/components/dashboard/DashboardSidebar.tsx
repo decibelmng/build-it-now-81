@@ -1,4 +1,4 @@
-import { Home, Wrench, FileText, Users, LogOut, Menu, Settings, Search, LayoutDashboard, ClipboardList, Receipt, Shield, Lock, Link2, ShieldCheck, Plus } from "lucide-react";
+import { Home, Wrench, FileText, Users, LogOut, Menu, Settings, Search, LayoutDashboard, ClipboardList, Receipt, Shield, Lock, Link2, ShieldCheck, Plus, Images } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ type Section =
   | "overview" | "properties" | "home-inventory" | "home-systems" | "contacts"
   | "maintenance" | "timeline" | "contractor-links"
   | "savings" | "equity" | "basis" | "tax-investment" | "bills"
-  | "documents" | "sharing" | "settings" | "search";
+  | "documents" | "photos" | "sharing" | "settings" | "search";
 
 interface DashboardSidebarProps {
   activeSection: Section;
@@ -60,6 +60,7 @@ const navGroups = [
   {
     label: "More",
     items: [
+      { id: "photos" as Section, label: "Photos", icon: Images },
       { id: "documents" as Section, label: "Documents", icon: FileText },
       { id: "sharing" as Section, label: "Sharing", icon: Users },
     ],
@@ -81,6 +82,7 @@ const sectionLabels: Record<string, string> = {
   "tax-investment": "Tax Package",
   bills: "Bills",
   documents: "Documents",
+  photos: "Photos",
   sharing: "Sharing",
   settings: "Account",
   search: "Search",

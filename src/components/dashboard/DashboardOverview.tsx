@@ -15,6 +15,7 @@ import ComponentBackfillCard from "./ComponentBackfillCard";
 import RegistryMigrationCard from "./RegistryMigrationCard";
 import AnalyticsInsights from "./AnalyticsInsights";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
+import { usePropertyCovers } from "@/hooks/usePropertyCovers";
 import { formatDateOnly, logActivityDate } from "@/lib/dateOnly";
 
 
@@ -86,6 +87,8 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
   const fmtCurrency = (n: number) =>
     `$${n.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 
+  const { data: covers } = usePropertyCovers(activePropertyId ? [activePropertyId] : []);
+  const coverUrl = activePropertyId ? covers?.[activePropertyId] : undefined;
   const { data: equity } = usePropertyEquityForProperty(activePropertyId ?? undefined);
   const { data: basisRow } = useCostBasisForProperty(activePropertyId ?? undefined);
   const activeProperty: any = properties.find((p: any) => p.id === activePropertyId);
@@ -187,6 +190,11 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
 
   return (
     <div>
+      {coverUrl && (
+        <div className="mb-6 h-48 overflow-hidden rounded-xl bg-muted md:h-64">
+          <img src={coverUrl} alt="Home cover photo" className="h-full w-full object-cover" />
+        </div>
+      )}
       <div className="mb-6">
         <h2 className="font-display text-2xl font-bold">Dashboard</h2>
         <p className="font-body text-sm text-muted-foreground">Your home management at a glance</p>

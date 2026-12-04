@@ -31,6 +31,8 @@ interface Props {
   defaultLinkKey?: "maintenance_log_id" | "home_item_id";
   defaultLinkValue?: string;
   defaultCategory?: string;
+  accept?: string;
+  maxFiles?: number;
 }
 
 type Step = "upload" | "appraisal" | "mortgage" | "tax_assessment";
@@ -395,7 +397,7 @@ function TaxAssessmentStep({ propertyId, userId, uploadedDocId, closeDialog, onS
   );
 }
 
-const DocumentUploadDialog = ({ open, onOpenChange, properties, onComplete, defaultLinkKey, defaultLinkValue, defaultCategory }: Props) => {
+const DocumentUploadDialog = ({ open, onOpenChange, properties, onComplete, defaultLinkKey, defaultLinkValue, defaultCategory, accept, maxFiles = 20 }: Props) => {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -605,7 +607,7 @@ const DocumentUploadDialog = ({ open, onOpenChange, properties, onComplete, defa
 
       <div className="space-y-2">
         <Label className="font-body">Files *</Label>
-        <FilePicker files={files} onChange={setFiles} maxFiles={20} label="Drop files here or click to browse" />
+        <FilePicker files={files} onChange={setFiles} maxFiles={maxFiles} accept={accept} label="Drop files here or click to browse" />
       </div>
 
       <div className="space-y-2">
