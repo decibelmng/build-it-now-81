@@ -129,7 +129,7 @@ const emptyForm = (property_id: string, service_type = "electric"): any => ({
 const PropertyUtilities = () => {
   const { user } = useAuth();
   const qc = useQueryClient();
-  const { selectedPropertyId: propertyFilter, setSelectedPropertyId: setPropertyFilter } = useCurrentProperty();
+  const { selectedPropertyId: propertyFilter, setSelectedPropertyId: setPropertyFilter, activePropertyId } = useCurrentProperty();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
   const [prefillType, setPrefillType] = useState<string | null>(null);
@@ -377,7 +377,7 @@ const PropertyUtilities = () => {
     setSheetOpen(true);
   };
 
-  const activeProperty = propertyFilter || properties[0]?.id;
+  const activeProperty = propertyFilter || activePropertyId;
   const { role: activeRole, canEdit: canEditActive } = useAccessRole(activeProperty ?? null);
   const isViewerOnly = !!propertyFilter && activeRole === "viewer";
 

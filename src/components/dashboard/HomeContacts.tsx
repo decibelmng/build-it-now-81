@@ -341,8 +341,9 @@ const HomeContacts = () => {
   });
 
   // Empty-state "Popular pros near you"
-  const showPopularPros = properties.length > 0 && contacts.length === 0 && !isLoading;
-  const primaryProperty: any = properties[0];
+  const primaryProperty: any = properties.find((p: any) => p.id === activePropertyId);
+  const activeHomeContacts = contacts.filter((c: any) => c.property_id === activePropertyId);
+  const showPopularPros = !!primaryProperty && activeHomeContacts.length === 0 && !isLoading;
   const popularCity = primaryProperty?.city ?? null;
   const popularState = primaryProperty?.state ?? null;
 

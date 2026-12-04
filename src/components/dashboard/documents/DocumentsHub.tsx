@@ -28,7 +28,7 @@ const DocumentsHub = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const canEditAny = useCanEditAnyProperty();
-  const { selectedPropertyId } = useCurrentProperty();
+  const { selectedPropertyId, activePropertyId } = useCurrentProperty();
   const [view, setView] = useState<"grid" | "list">("grid");
   const [groupMode, setGroupMode] = useState<"none" | "category" | "system">("none");
   const [filters, setFilters] = useState<Filters>({ ...DEFAULT_FILTERS });
@@ -48,7 +48,7 @@ const DocumentsHub = () => {
     enabled: !!user,
   });
 
-  const defaultUploadPropertyId = selectedPropertyId || (properties.length > 0 ? properties[0].id : null);
+  const defaultUploadPropertyId = selectedPropertyId || activePropertyId || null;
 
   // Build query with server-side filters
   const buildQuery = useCallback(

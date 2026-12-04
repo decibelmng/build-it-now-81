@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
+import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -15,6 +16,7 @@ const STORAGE_KEY = "homelog_checklist_dismissed";
 
 const QuickStartChecklist = ({ onNavigate }: QuickStartChecklistProps) => {
   const { user } = useAuth();
+  const { activePropertyId } = useCurrentProperty();
   const [dismissed, setDismissed] = useState(false);
   const [minimized, setMinimized] = useState(false);
 
@@ -30,50 +32,51 @@ const QuickStartChecklist = ({ onNavigate }: QuickStartChecklistProps) => {
   }, [user]);
 
   const { data: properties = [] } = useQuery({
-    queryKey: ["checklist_properties", user?.id],
+    queryKey: ["checklist_properties", user?.id, activePropertyId],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("properties")
         .select("id, year_built, sqft, purchase_price")
-        .limit(5);
+        .eq("id", activePropertyId!)
+        .limit(1);
       if (error) throw error;
       return data;
     },
-    enabled: !!user && !dismissed,
+    enabled: !!user && !dismissed && !!activePropertyId,
   });
 
   const { data: logs = [] } = useQuery({
-    queryKey: ["checklist_logs", user?.id],
+    queryKey: ["checklist_logs", user?.id, activePropertyId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("maintenance_logs").select("id").limit(1);
+      const { data, error } = await supabase.from("maintenance_logs").select("id").eq("property_id", activePropertyId!).limit(1);
       if (error) throw error;
       return data;
     },
-    enabled: !!user && !dismissed,
+    enabled: !!user && !dismissed && !!activePropertyId,
   });
 
   const { data: items = [] } = useQuery({
-    queryKey: ["checklist_items", user?.id],
+    queryKey: ["checklist_items", user?.id, activePropertyId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("home_items").select("id").limit(3);
+      const { data, error } = await supabase.from("home_items").select("id").eq("property_id", activePropertyId!).limit(3);
       if (error) throw error;
       return data;
     },
-    enabled: !!user && !dismissed,
+    enabled: !!user && !dismissed && !!activePropertyId,
   });
 
   const { data: docs = [] } = useQuery({
-    queryKey: ["checklist_docs", user?.id],
+    queryKey: ["checklist_docs", user?.id, activePropertyId],
     queryFn: async () => {
-      const { data, error } = await supabase.from("documents").select("id").limit(1);
+      const { data, error } = await supabase.from("documents").select("id").eq("property_id", activePropertyId!).limit(1);
       if (error) throw error;
       return data;
     },
-    enabled: !!user && !dismissed,
+    enabled: !!user && !dismissed && !!activePropertyId,
   });
 
   const checklist = useMemo(() => {
-    const firstProp = properties[0];
+    const firstProp = properties.find((p) => p.id === activePropertyId);
     const hasDetails = firstProp && firstProp.year_built && firstProp.sqft;
     const hasLog = logs.length > 0;
     const hasItems = items.length >= 3;
