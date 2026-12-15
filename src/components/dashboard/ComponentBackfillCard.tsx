@@ -20,6 +20,9 @@ const ComponentBackfillCard = ({ propertyId, onNavigate }: ComponentBackfillCard
   const { user } = useAuth();
   const [sessionDismissed, setSessionDismissed] = useState(false);
   const [carouselOpen, setCarouselOpen] = useState(false);
+  // Items as they were when the review dialog opened, so the dialog (and its
+  // completion screen) survives the live list emptying as entries are reviewed.
+  const [reviewSnapshot, setReviewSnapshot] = useState<BackfillItem[] | null>(null);
 
   const permanentlyHidden = useMemo(() => {
     try { return localStorage.getItem(PREF_KEY) === "true"; } catch { return false; }
@@ -110,7 +113,17 @@ const ComponentBackfillCard = ({ propertyId, onNavigate }: ComponentBackfillCard
   const projectedJump = Math.min(30, matchCount * 5);
   const highImpact = projectedJump > 15;
 
-  if (permanentlyHidden || sessionDismissed || sessionDismissCount >= 2 || matchCount === 0) return null;
+  const cardHidden = permanentlyHidden || sessionDismissed || sessionDismissCount >= 2 || matchCount === 0;
+  if (cardHidden && !carouselOpen) return null;
+
+  const openReview = () => {
+    setReviewSnapshot(backfillItems);
+    setCarouselOpen(true);
+  };
+  const handleCarouselOpenChange = (open: boolean) => {
+    setCarouselOpen(open);
+    if (!open) setReviewSnapshot(null);
+  };
 
   let title: string;
   if (highImpact) {
@@ -138,6 +151,7 @@ const ComponentBackfillCard = ({ propertyId, onNavigate }: ComponentBackfillCard
 
   return (
     <>
+      {!cardHidden && (
       <Card className="mb-8 border-l-4 border-l-accent border-border/50 bg-accent/5">
         <CardContent className="p-5">
           <div className="flex items-start gap-3">
@@ -152,7 +166,7 @@ const ComponentBackfillCard = ({ propertyId, onNavigate }: ComponentBackfillCard
                 <Button
                   className="rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body font-semibold text-sm"
                   size="sm"
-                  onClick={() => setCarouselOpen(true)}
+                  onClick={openReview}
                 >
                   Review Updates ({matchCount} item{matchCount !== 1 ? "s" : ""})
                 </Button>
@@ -173,11 +187,12 @@ const ComponentBackfillCard = ({ propertyId, onNavigate }: ComponentBackfillCard
           </div>
         </CardContent>
       </Card>
+      )}
 
       <BackfillReviewCarousel
         open={carouselOpen}
-        onOpenChange={setCarouselOpen}
-        items={backfillItems}
+        onOpenChange={handleCarouselOpenChange}
+        items={reviewSnapshot ?? backfillItems}
         homeComponents={homeComponents}
         onNavigate={onNavigate}
       />

@@ -49,6 +49,19 @@ describe("matchLogToComponent whole-word matching", () => {
     expect(match("panel upgrade").componentType).toBe("Electrical");
   });
 
+  it("accepts plural endings", () => {
+    expect(match("Clean gutters").componentType).toBe("Roof");
+    expect(match("Replace two windows").componentType).toBe("Windows");
+    expect(match("new pipes under sink").componentType).toBe("Plumbing");
+  });
+
+  it("still has no HVAC match for the chandelier or Replace surface sealant", () => {
+    expect(match("Arhaus - Leyland 56-Light Round Chandelier, Bronze").componentType).toBeNull();
+    const sealant = match("Replace surface sealant");
+    expect(sealant.componentType).not.toBe("HVAC System");
+    expect(sealant.componentType).toBeNull();
+  });
+
   it("matches an existing component's name only as a whole word", () => {
     const comps = [{ id: "c1", name: "Deck", category: "exterior", item_type: "home_component" }];
     expect(matchLogToComponent("Decking order", "", "other", comps).componentId).toBeNull();

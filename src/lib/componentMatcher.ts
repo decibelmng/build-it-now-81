@@ -105,10 +105,10 @@ export function matchLogToComponent(
   return NO_MATCH;
 }
 
-/** True when `term` appears in `text` (both lowercase) as a whole word or phrase, not inside another word. */
+/** True when `term` appears in `text` (both lowercase) as a whole word or phrase (optionally plural), not inside another word. */
 function hasWholeWord(text: string, term: string): boolean {
   const escaped = term.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-  return new RegExp("(^|[^a-z0-9])" + escaped + "([^a-z0-9]|$)").test(text);
+  return new RegExp("(^|[^a-z0-9])" + escaped + "(s|es)?([^a-z0-9]|$)").test(text);
 }
 
 function capitalise(s: string): string {
