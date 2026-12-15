@@ -1,5 +1,5 @@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { contactPrimary, contactLabel, compareContacts } from "@/lib/contactDisplay";
+import { contactPrimary, contactLabel, compareContacts, hasContactName, CONTACT_NAME_REQUIRED } from "@/lib/contactDisplay";
 import { defaultBuyerInclude } from "@/lib/buyerSafe";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -222,6 +222,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [showNewVendor, setShowNewVendor] = useState(false);
   const [newVendor, setNewVendor] = useState({ name: "", role: "other", company: "", phone: "", email: "" });
+  const [vendorNameTried, setVendorNameTried] = useState(false);
   const [form, setForm] = useState({ ...emptyForm });
   const [bulkClassifyOpen, setBulkClassifyOpen] = useState(false);
   const [editingSeriesId, setEditingSeriesId] = useState<string | null>(null);
@@ -267,6 +268,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
     setAttachedFiles([]);
     setExistingImageUrl(null);
     setShowNewVendor(false);
+    setVendorNameTried(false);
     setNewVendor({ name: "", role: "other", company: "", phone: "", email: "" });
     setSelectedComponentIds([]);
     setShowNewComponent(false);
@@ -313,6 +315,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
     setExistingImageUrl(log.image_url || null);
     setAttachedFiles([]);
     setShowNewVendor(false);
+    setVendorNameTried(false);
     setNewVendor({ name: "", role: "other", company: "", phone: "", email: "" });
     setShowNewComponent(false);
     setOpen(true);
@@ -520,15 +523,15 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
         }
       }
 
-      if (showNewVendor && newVendor.name && form.property_id) {
+      if (showNewVendor && hasContactName(newVendor) && form.property_id) {
         const { data: newContact, error: contactError } = await supabase
           .from("home_contacts")
           .insert({
             user_id: user!.id,
             property_id: form.property_id,
-            name: newVendor.name,
+            name: newVendor.name.trim(),
             role: newVendor.role,
-            company: newVendor.company || null,
+            company: newVendor.company.trim() || null,
             phone: newVendor.phone || null,
             email: newVendor.email || null,
           })
@@ -708,7 +711,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
         const c = contacts.find((ct) => ct.id === contact_id);
         contactName = c ? contactPrimary(c) : "";
       } else if (showNewVendor) {
-        contactName = newVendor.name;
+        contactName = contactPrimary(newVendor);
       }
 
       // Only prompt when the entry is linked to a component, or the matched component belongs to this category's system
@@ -871,7 +874,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
           <DialogHeader>
             <DialogTitle className="font-display">{editingId ? "Edit Maintenance Log" : "Log Maintenance"}</DialogTitle>
           </DialogHeader>
-          <form onSubmit={(e) => { e.preventDefault(); saveMutation.mutate(); }} className="space-y-4">
+          <form onSubmit={(e) => { e.preventDefault(); if (showNewVendor && !hasContactName(newVendor)) { setVendorNameTried(true); return; } saveMutation.mutate(); }} className="space-y-4">
             <div className="space-y-2">
               <Label className="font-body">Property *</Label>
               <Select value={propertyValue} onValueChange={(v) => { setForm({ ...form, property_id: v }); setSelectedComponentIds([]); }}>
@@ -1084,14 +1087,21 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                 <div className="rounded-lg border border-border/50 p-3 space-y-3 bg-muted/30">
                   <div className="flex items-center justify-between">
                     <span className="font-body text-xs font-medium text-muted-foreground">New Vendor</span>
-                    <Button type="button" variant="ghost" size="sm" className="font-body text-xs h-6" onClick={() => { setShowNewVendor(false); setNewVendor({ name: "", role: "other", company: "", phone: "", email: "" }); }}>
+                    <Button type="button" variant="ghost" size="sm" className="font-body text-xs h-6" onClick={() => { setShowNewVendor(false); setVendorNameTried(false); setNewVendor({ name: "", role: "other", company: "", phone: "", email: "" }); }}>
                       Cancel
                     </Button>
                   </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="new-vendor-company" className="font-body text-xs">Business name</Label>
+                    <Input id="new-vendor-company" placeholder="ABC Plumbing" value={newVendor.company} onChange={(e) => setNewVendor({ ...newVendor, company: e.target.value })} onBlur={() => setVendorNameTried(true)} aria-invalid={vendorNameTried && !hasContactName(newVendor)} className="font-body h-8 text-sm" />
+                    {vendorNameTried && !hasContactName(newVendor) && (
+                      <p role="alert" className="font-body text-xs text-destructive">{CONTACT_NAME_REQUIRED}</p>
+                    )}
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <Label className="font-body text-xs">Name *</Label>
-                      <Input placeholder="John Smith" value={newVendor.name} onChange={(e) => setNewVendor({ ...newVendor, name: e.target.value })} className="font-body h-8 text-sm" />
+                      <Label htmlFor="new-vendor-name" className="font-body text-xs">Contact person</Label>
+                      <Input id="new-vendor-name" placeholder="John Smith (optional)" value={newVendor.name} onChange={(e) => setNewVendor({ ...newVendor, name: e.target.value })} onBlur={() => setVendorNameTried(true)} className="font-body h-8 text-sm" />
                     </div>
                     <div className="space-y-1">
                       <Label className="font-body text-xs">Role</Label>
@@ -1104,10 +1114,6 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                         </SelectContent>
                       </Select>
                     </div>
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="font-body text-xs">Company</Label>
-                    <Input placeholder="ABC Plumbing" value={newVendor.company} onChange={(e) => setNewVendor({ ...newVendor, company: e.target.value })} className="font-body h-8 text-sm" />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="space-y-1">
@@ -1256,7 +1262,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
               </div>
             )}
 
-            <Button type="submit" className="w-full rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body font-semibold" disabled={saveMutation.isPending || !form.property_id || (showNewVendor && !newVendor.name) || (showNewComponent && !newComponentName)}>
+            <Button type="submit" className="w-full rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body font-semibold" disabled={saveMutation.isPending || !form.property_id || (showNewVendor && !hasContactName(newVendor)) || (showNewComponent && !newComponentName)}>
               {saveMutation.isPending ? "Saving..." : editingId ? "Save Changes" : form.recurring ? "Create Recurring Series" : "Add Entry"}
             </Button>
           </form>

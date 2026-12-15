@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { contactPrimary, contactSecondary } from "@/lib/contactDisplay";
+import { contactPrimary, contactSecondary, compareContacts } from "@/lib/contactDisplay";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -41,12 +41,20 @@ const DashboardSearch = () => {
     setSearched(true);
     const term = `%${q}%`;
 
-    const [props, logs, docs, contacts] = await Promise.all([
+    const [props, logs, docs, contactsByName, contactsByCompany] = await Promise.all([
       supabase.from("properties").select("id, name, address, city").ilike("name", term).limit(5),
       supabase.from("maintenance_logs").select("id, title, category, status, reference_code").ilike("title", term).limit(5),
       supabase.from("documents").select("id, name, category").ilike("name", term).limit(5),
       supabase.from("home_contacts").select("id, name, role, company").ilike("name", term).limit(5),
+      supabase.from("home_contacts").select("id, name, role, company").ilike("company", term).limit(5),
     ]);
+
+    // Person and business matches merged, de-duplicated by id, business name first
+    const contactMatches = Array.from(
+      new Map([...(contactsByName.data ?? []), ...(contactsByCompany.data ?? [])].map((c) => [c.id, c])).values(),
+    )
+      .sort(compareContacts)
+      .slice(0, 5);
 
     const items: SearchResult[] = [
       ...(props.data ?? []).map((p) => ({
@@ -67,7 +75,7 @@ const DashboardSearch = () => {
         title: d.name,
         subtitle: d.category,
       })),
-      ...(contacts.data ?? []).map((c) => ({
+      ...contactMatches.map((c) => ({
         type: "contact" as const,
         id: c.id,
         title: contactPrimary(c),
