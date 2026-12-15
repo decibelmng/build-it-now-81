@@ -1,3 +1,4 @@
+// Whole-word matching with optional plural suffix (see componentMatcher.test.ts).
 /**
  * Matches a maintenance log entry to an existing home component or suggests a new one.
  */
