@@ -17,7 +17,8 @@ import RegistryMigrationCard from "./RegistryMigrationCard";
 import AnalyticsInsights from "./AnalyticsInsights";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import { usePropertyCovers } from "@/hooks/usePropertyCovers";
-import { formatDateOnly, logActivityDate, todayDateOnly } from "@/lib/dateOnly";
+import { formatDateOnly, logActivityDate } from "@/lib/dateOnly";
+import { isLogOverdue, todayEastern } from "@/lib/logOverdue";
 import { sectionToPath } from "@/lib/propertyRoutes";
 import { usePropertyForecast } from "@/hooks/usePropertyForecast";
 
@@ -125,12 +126,12 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
   const topSuggestion = forecast?.suggestedItems[0];
 
   // Next up: open work that has a scheduled date, soonest first.
-  const today = todayDateOnly();
+  const today = todayEastern();
   const upcomingLogs = scopedLogs
     .filter((l) => l.status !== "completed" && l.scheduled_date)
     .sort((a, b) => (a.scheduled_date < b.scheduled_date ? -1 : a.scheduled_date > b.scheduled_date ? 1 : 0));
   const nextUp = upcomingLogs[0];
-  const overdueCount = upcomingLogs.filter((l) => l.scheduled_date.slice(0, 10) < today).length;
+  const overdueCount = upcomingLogs.filter((l) => isLogOverdue(l, today)).length;
 
   const [dismissedBanner, setDismissedBanner] = useState(false);
   const hasCosts = totalSpent > 0;

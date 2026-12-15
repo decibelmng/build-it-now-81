@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { downloadIcs } from "@/lib/ics";
+import { isLogOverdue, todayEastern } from "@/lib/logOverdue";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -63,12 +64,6 @@ const LOG_TABS = [
 ] as const;
 type LogTab = (typeof LOG_TABS)[number]["value"];
 
-// Today as a date-only string in US Eastern time, for overdue checks
-const todayEastern = (): string =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
-
-const isLogOverdue = (log: { status?: string | null; scheduled_date?: string | null }, today: string): boolean =>
-  log.status !== "completed" && !!log.scheduled_date && log.scheduled_date.slice(0, 10) < today;
 
 // Fallback categories for legacy users without registry
 const legacyCategories = [

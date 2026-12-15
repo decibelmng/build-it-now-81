@@ -15,6 +15,7 @@
 - Recurring entries come from `maintenance_recurring_series` + `generate_recurring_entries`/`catch_up_recurring_entries` (run on log page load, no cron); a DB check forbids capital_improvement on recurring rows; why: event-driven, and they count only as repairs.
 - `paid_with_last4` stores the last 4 digits only (DB check); why: never store card numbers.
 - New contacts default to not shared with the directory (DB default false); why: sharing must be opt-in.
+- Overdue is decided only by `isLogOverdue`/`todayEastern` in `src/lib/logOverdue.ts` (tested), on every screen; why: the Overview count must equal the Log's Overdue tab.
 - Session timeout fires `homelog:session-expiring`; open dialogs save drafts to sessionStorage (`src/lib/formDraft.ts`) and restore per property after sign-in.
 
 ## Buyer packet
