@@ -2,6 +2,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { contactPrimary, contactLabel, compareContacts, hasContactName, CONTACT_NAME_REQUIRED } from "@/lib/contactDisplay";
 import { defaultBuyerInclude } from "@/lib/buyerSafe";
 import { useState, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { downloadIcs } from "@/lib/ics";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -47,9 +50,25 @@ import { withLegacyOption, prefillCompletedDate, PAID_WITH, sanitizeLast4, recur
 import { saveDraft, takeDraft, SESSION_EXPIRING_EVENT } from "@/lib/formDraft";
 import { Switch } from "@/components/ui/switch";
 import SplitLogDialog from "@/components/dashboard/SplitLogDialog";
-import { Scissors, Repeat, Briefcase, ChevronDown } from "lucide-react";
+import { Scissors, Repeat, Briefcase, ChevronDown, CalendarPlus, Search } from "lucide-react";
 
 type Property = Tables<"properties">;
+
+// Stage tabs above the log list
+const LOG_TABS = [
+  { value: "todo", label: "To do", empty: "Nothing to do. Nice work." },
+  { value: "overdue", label: "Overdue", empty: "Nothing overdue. Nice work." },
+  { value: "done", label: "Done", empty: "Nothing completed yet." },
+  { value: "all", label: "All", empty: "No entries." },
+] as const;
+type LogTab = (typeof LOG_TABS)[number]["value"];
+
+// Today as a date-only string in US Eastern time, for overdue checks
+const todayEastern = (): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+
+const isLogOverdue = (log: { status?: string | null; scheduled_date?: string | null }, today: string): boolean =>
+  log.status !== "completed" && !!log.scheduled_date && log.scheduled_date.slice(0, 10) < today;
 
 // Fallback categories for legacy users without registry
 const legacyCategories = [
@@ -825,6 +844,40 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
 
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
+  // Stage tab and search text live in the URL (?tab=, ?q=)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get("tab");
+  const activeTab: LogTab = LOG_TABS.some((t) => t.value === tabParam) ? (tabParam as LogTab) : "todo";
+  const searchText = searchParams.get("q") ?? "";
+  const setLogParam = (key: "tab" | "q", value: string) =>
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!value || (key === "tab" && value === "todo")) next.delete(key);
+      else next.set(key, value);
+      return next;
+    }, { replace: true });
+
+  const today = todayEastern();
+  const byDate = (key: "scheduled_date" | "completed_date", dir: 1 | -1) => (a: any, b: any) => {
+    const da = a[key] as string | null, db = b[key] as string | null;
+    if (!da && !db) return 0;
+    if (!da) return 1; // undated entries last
+    if (!db) return -1;
+    return da < db ? -dir : da > db ? dir : 0;
+  };
+  const tabLogs: Record<LogTab, any[]> = {
+    todo: (logs as any[]).filter((l) => l.status !== "completed").sort(byDate("scheduled_date", 1)),
+    overdue: (logs as any[]).filter((l) => isLogOverdue(l, today)).sort(byDate("scheduled_date", 1)),
+    done: (logs as any[]).filter((l) => l.status === "completed").sort(byDate("completed_date", -1)),
+    all: logs as any[],
+  };
+  const needle = searchText.trim().toLowerCase();
+  const visibleLogs = needle
+    ? tabLogs[activeTab].filter((l) =>
+        [l.title, l.description, categoryLabel(l.category), l.home_contacts?.name, l.home_contacts?.company]
+          .some((v) => typeof v === "string" && v.toLowerCase().includes(needle)))
+    : tabLogs[activeTab];
+
   const selectedComponentNames = homeComponents.filter((c) => selectedComponentIds.includes(c.id));
 
   return (
@@ -1342,7 +1395,35 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
         </Card>
       ) : (
         <div className="space-y-3">
-          {logs.map((log: any) => {
+          <Tabs value={activeTab} onValueChange={(v) => setLogParam("tab", v)}>
+            <TabsList className="grid w-full grid-cols-4 sm:inline-flex sm:w-auto">
+              {LOG_TABS.map((t) => (
+                <TabsTrigger key={t.value} value={t.value} className="font-body text-xs sm:text-sm">
+                  {t.label}
+                  <span className="ml-1.5 rounded-full bg-muted-foreground/15 px-1.5 text-[10px] font-medium text-muted-foreground">
+                    {tabLogs[t.value].length}
+                  </span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              aria-label="Search this home's log"
+              placeholder="Search this home's log..."
+              value={searchText}
+              onChange={(e) => setLogParam("q", e.target.value)}
+              className="pl-9 font-body"
+            />
+          </div>
+          {visibleLogs.length === 0 && (
+            <p className="py-6 text-center font-body text-sm text-muted-foreground">
+              {needle ? "No entries match your search." : LOG_TABS.find((t) => t.value === activeTab)!.empty}
+            </p>
+          )}
+          {visibleLogs.map((log: any) => {
             const cfg = statusConfig[log.status] || statusConfig.pending;
             const StatusIcon = cfg.icon;
             const logDocCount = (docCounts as Record<string, number>)[log.id] || 0;
@@ -1366,8 +1447,11 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                         </div>
                       )}
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <h4 className="font-display text-sm font-semibold">{log.title}</h4>
+                          {isLogOverdue(log, today) && (
+                            <Badge variant="destructive" className="font-body text-[10px] px-1.5 py-0">Overdue</Badge>
+                          )}
                           {log.scope && log.scope !== "routine" && (
                             <Badge variant={log.scope === "major_repair" ? "destructive" : "outline"} className="font-body text-[10px] px-1.5 py-0">
                               {scopes.find((s) => s.value === log.scope)?.label ?? log.scope}
@@ -1414,6 +1498,21 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                           <p className="mt-0.5 font-body text-xs text-muted-foreground">
                             Scheduled: {formatDateOnly(log.scheduled_date)}
                           </p>
+                        )}
+                        {log.scheduled_date && log.status !== "completed" && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="-ml-2 mt-1 h-7 px-2 font-body text-xs text-muted-foreground"
+                            onClick={() => downloadIcs({
+                              title: log.title,
+                              description: log.description,
+                              date: log.scheduled_date,
+                              location: getPropertyDisplayName(log.properties),
+                            })}
+                          >
+                            <CalendarPlus className="mr-1 h-3.5 w-3.5" /> Add to calendar
+                          </Button>
                         )}
                       </div>
                     </div>

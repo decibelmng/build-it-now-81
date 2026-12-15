@@ -259,13 +259,18 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
             </div>
             {topSuggestion && (
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                <p className="font-body text-sm">Sharpen it: add {topSuggestion.label}</p>
+                <p className="font-body text-sm">
+                  Sharpen it: {topSuggestion.label}
+                  {topSuggestion.impact && (
+                    <span className="ml-2 text-xs text-primary-foreground/60">{topSuggestion.impact}</span>
+                  )}
+                </p>
                 <Button
                   size="sm"
                   className="h-7 rounded-full bg-accent px-3 font-body text-xs text-accent-foreground hover:bg-accent/90"
-                  onClick={() => goTo("home-systems")}
+                  onClick={() => goTo(/purchase price/i.test(topSuggestion.label) ? "properties" : "home-systems")}
                 >
-                  Add
+                  Go
                 </Button>
               </div>
             )}
