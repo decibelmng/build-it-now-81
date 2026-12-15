@@ -24,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { valuationSchema } from "@/lib/schemas";
 import { DateField, toDbDate } from "@/components/ui/date-field";
 import type { Tables } from "@/integrations/supabase/types";
+import { todayDateOnly } from "@/lib/dateOnly";
 
 type Property = Tables<"properties">;
 
@@ -32,7 +33,7 @@ const fmt = (n: number | null | undefined) =>
 
 const fmtDate = (d: string | null | undefined) => (d ? format(parseISO(d), "MMM yyyy") : "");
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayDateOnly();
 
 const CurrencyInput = ({ value, onChange, id, placeholder }: { value: string; onChange: (v: string) => void; id?: string; placeholder?: string }) => (
   <div className="relative">

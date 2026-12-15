@@ -14,6 +14,7 @@ import { useBasisReportExport } from "@/hooks/useBasisReportExport";
 import { format } from "date-fns";
 import type { Tables } from "@/integrations/supabase/types";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
+import { formatDateOnly } from "@/lib/dateOnly";
 
 type Property = Tables<"properties">;
 
@@ -70,14 +71,14 @@ const ExportReports = () => {
 
       const headers = ["Service Date", "Property", "Title", "Category", "Status", "Cost", "Scheduled Date", "Completed Date", "Description"];
       const rows = (data || []).map((log: any) => [
-        format(new Date(log.scheduled_date || log.completed_date || log.created_at), "yyyy-MM-dd"),
+        formatDateOnly(log.scheduled_date || log.completed_date || log.created_at, "yyyy-MM-dd"),
         log.properties?.name || "",
         log.title,
         log.category,
         log.status,
         log.cost ? `$${Number(log.cost).toFixed(2)}` : "",
-        log.scheduled_date ? format(new Date(log.scheduled_date), "yyyy-MM-dd") : "",
-        log.completed_date ? format(new Date(log.completed_date), "yyyy-MM-dd") : "",
+        log.scheduled_date ? formatDateOnly(log.scheduled_date, "yyyy-MM-dd") : "",
+        log.completed_date ? formatDateOnly(log.completed_date, "yyyy-MM-dd") : "",
         log.description || "",
       ]);
 

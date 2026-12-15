@@ -10,6 +10,7 @@ import { CalendarDays, TrendingUp, PieChart as PieIcon, BarChart3, AlertCircle }
 import PropertyFilterBar from "@/components/dashboard/PropertyFilterBar";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import { getPropertyShortName } from "@/lib/propertyDisplay";
+import { parseDateOnly } from "@/lib/dateOnly";
 
 const COLORS = [
   "hsl(38, 92%, 50%)",   // accent
@@ -108,7 +109,7 @@ const AnalyticsInsights = () => {
     ...templates
       .filter((t) => isAfter(parseISO(t.next_due_date), now) && isBefore(parseISO(t.next_due_date), sixtyDaysOut))
       .map((t) => ({ title: t.title, date: t.next_due_date, type: "recurring" as const, category: t.category })),
-  ].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+  ].sort((a, b) => parseDateOnly(a.date).getTime() - parseDateOnly(b.date).getTime());
 
   const totalSpend = logs.reduce((s, l) => s + (l.cost || 0), 0);
 
@@ -215,7 +216,7 @@ const AnalyticsInsights = () => {
             ) : (
               <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
                 {upcomingTasks.map((t, i) => {
-                  const daysUntil = Math.ceil((new Date(t.date).getTime() - now.getTime()) / 86400000);
+                  const daysUntil = Math.ceil((parseDateOnly(t.date).getTime() - now.getTime()) / 86400000);
                   return (
                     <div key={i} className="flex items-center justify-between rounded-lg border border-border p-3">
                       <div className="min-w-0 flex-1">

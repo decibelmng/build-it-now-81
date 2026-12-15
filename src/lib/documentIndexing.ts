@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
+import { formatDateOnly } from "@/lib/dateOnly";
 
 /**
  * Determines category and display_type from a file's MIME type for document indexing.
@@ -105,7 +106,7 @@ export async function indexMaintenancePhoto(params: {
   log_date?: string;
 }): Promise<void> {
   const dateStr = params.log_date
-    ? format(new Date(params.log_date), "MMM d, yyyy")
+    ? formatDateOnly(params.log_date, "MMM d, yyyy")
     : format(new Date(), "MMM d, yyyy");
   const title = `${params.log_title} — ${dateStr}`;
 
@@ -135,7 +136,7 @@ export async function indexContractorSubmissionFiles(params: {
   contact_id?: string | null;
 }): Promise<void> {
   const { submission, user_id, contact_id } = params;
-  const dateStr = format(new Date(submission.service_date), "MMM d, yyyy");
+  const dateStr = formatDateOnly(submission.service_date, "MMM d, yyyy");
   const title = `${submission.contractor_company_name} — ${submission.service_category} — ${dateStr}`;
 
   const allFiles: { path: string; type: "photo" | "receipt" }[] = [

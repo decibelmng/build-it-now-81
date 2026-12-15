@@ -20,6 +20,7 @@ import { recurringTemplateSchema, contactSchema, validateForm } from "@/lib/sche
 import PropertyFilterBar from "@/components/dashboard/PropertyFilterBar";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
+import { formatDateOnly, parseDateOnly } from "@/lib/dateOnly";
 
 type Property = Tables<"properties">;
 
@@ -229,7 +230,7 @@ const RecurringTemplates = () => {
       });
       if (logError) throw logError;
 
-      const nextDate = addMonths(new Date(template.next_due_date), template.interval_months);
+      const nextDate = addMonths(parseDateOnly(template.next_due_date), template.interval_months);
       const { error: updateError } = await supabase.from("recurring_templates").update({
         next_due_date: format(nextDate, "yyyy-MM-dd"),
         last_created_at: new Date().toISOString(),
@@ -246,7 +247,7 @@ const RecurringTemplates = () => {
     },
   });
 
-  const isDue = (dateStr: string) => new Date(dateStr) <= new Date();
+  const isDue = (dateStr: string) => parseDateOnly(dateStr) <= new Date();
 
   const getContactName = (contactId: string | null) => {
     if (!contactId) return null;
@@ -487,7 +488,7 @@ const RecurringTemplates = () => {
                       )}
                       <p className="mt-0.5 font-body text-xs text-muted-foreground flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
-                        Next: {format(new Date(tmpl.next_due_date), "MMM d, yyyy")} · {intervalLabel}
+                        Next: {formatDateOnly(tmpl.next_due_date, "MMM d, yyyy")} · {intervalLabel}
                       </p>
                     </div>
                   </div>

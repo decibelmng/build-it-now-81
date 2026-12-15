@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Home, CheckCircle2, AlertCircle, Loader2, Upload, X, FileText, Image as ImageIcon } from "lucide-react";
 import { UNIVERSAL_FILE_ACCEPT, isImageFile, fileTypeLabel } from "@/lib/fileUploadConstants";
+import { todayDateOnly } from "@/lib/dateOnly";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 
@@ -35,7 +36,7 @@ const ContractorServiceLog = () => {
     contractor_contact_name: "",
     contractor_email: "",
     contractor_phone: "",
-    service_date: new Date().toISOString().split("T")[0],
+    service_date: todayDateOnly(),
     service_category: "",
     expense_type: "repair",
     service_description: "",

@@ -20,13 +20,13 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Plus, Users, Phone, Mail, Trash2, Building2, Wrench, DollarSign, ChevronDown, ChevronUp, Zap, Paperclip, MoreVertical, Pencil, Star, Archive, ArchiveRestore, Globe, Search, Sparkles, MapPin } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
 import LinkedDocuments from "@/components/dashboard/documents/LinkedDocuments";
 import { contactSchema, normalizeWebsiteUrl, validateForm } from "@/lib/schemas";
 import { useCanEditAnyProperty } from "@/hooks/useAccessRole";
 import PropertyFilterBar from "@/components/dashboard/PropertyFilterBar";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
+import { formatDateOnly } from "@/lib/dateOnly";
 
 const roles = [
   { value: "plumber", label: "Plumber" },
@@ -779,7 +779,7 @@ const HomeContacts = () => {
                                 </div>
                                 <p className="font-body text-xs text-muted-foreground">
                                   {log.properties?.name} · {log.category}
-                                  {log.completed_date ? ` · ${format(new Date(log.completed_date), "MMM d, yyyy")}` : ""}
+                                  {log.completed_date ? ` · ${formatDateOnly(log.completed_date, "MMM d, yyyy")}` : ""}
                                 </p>
                               </div>
                               {log.cost && (

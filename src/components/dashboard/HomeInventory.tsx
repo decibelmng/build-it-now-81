@@ -31,6 +31,7 @@ import ReplacementConfirmDialog from "./ReplacementConfirmDialog";
 import { differenceInYears } from "date-fns";
 import { useSignedUrl } from "@/hooks/useSignedUrl";
 import { useCanEditAnyProperty, useAccessRole } from "@/hooks/useAccessRole";
+import { formatDateOnly, parseDateOnly, todayDateOnly } from "@/lib/dateOnly";
 
 const homeComponentCategories = [
   { value: "roofing", label: "Roofing", icon: Package },
@@ -117,7 +118,7 @@ const HomeInventory = ({ propertyId, itemType = "home_component", warrantyFilter
       if (warrantyFilter) {
         const future = new Date();
         future.setDate(future.getDate() + 90);
-        query = query.not("warranty_expiry", "is", null).lte("warranty_expiry", future.toISOString().split("T")[0]);
+        query = query.not("warranty_expiry", "is", null).lte("warranty_expiry", format(future, "yyyy-MM-dd"));
       }
       const { data, error } = await query;
       if (error) throw error;
@@ -228,7 +229,7 @@ const HomeInventory = ({ propertyId, itemType = "home_component", warrantyFilter
   const [pendingReplace, setPendingReplace] = useState<{ existing: any; newId: string; installDate: string | null } | null>(null);
 
   const retireItem = async (existingId: string, newId: string, installDate: string | null, logId?: string | null) => {
-    const retired = installDate || new Date().toISOString().split("T")[0];
+    const retired = installDate || todayDateOnly();
     const patch: any = { status: "replaced", retired_at: retired, replaced_by_item_id: newId };
     if (logId) patch.retirement_log_id = logId;
     const { error } = await supabase.from("home_items").update(patch).eq("id", existingId);
@@ -498,7 +499,7 @@ const HomeInventory = ({ propertyId, itemType = "home_component", warrantyFilter
 
   const getReplacementStatus = (date: string | null) => {
     if (!date) return null;
-    const d = new Date(date);
+    const d = parseDateOnly(date);
     const days = differenceInDays(d, new Date());
     if (isPast(d)) return { label: "Overdue", variant: "destructive" as const };
     if (days <= 90) return { label: "Soon", variant: "default" as const };
@@ -555,8 +556,8 @@ const HomeInventory = ({ propertyId, itemType = "home_component", warrantyFilter
         <td style="padding:6px 8px;border-bottom:1px solid #eee">${escapeHtml(item.brand || "—")}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #eee">${escapeHtml(item.model || "—")}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #eee">${escapeHtml(item.serial_number || "—")}</td>
-        <td style="padding:6px 8px;border-bottom:1px solid #eee">${item.install_date ? format(new Date(item.install_date), "MMM yyyy") : "—"}</td>
-        <td style="padding:6px 8px;border-bottom:1px solid #eee">${item.expected_replacement ? format(new Date(item.expected_replacement), "MMM yyyy") : "—"}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #eee">${item.install_date ? formatDateOnly(item.install_date, "MMM yyyy") : "—"}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #eee">${item.expected_replacement ? formatDateOnly(item.expected_replacement, "MMM yyyy") : "—"}</td>
         <td style="padding:6px 8px;border-bottom:1px solid #eee">${escapeHtml(item.notes || "")}</td>
       </tr>
     `).join("");
@@ -970,7 +971,7 @@ const HomeInventory = ({ propertyId, itemType = "home_component", warrantyFilter
                                 <span className="absolute font-body text-[8px] font-bold">{completeness}%</span>
                               </div>
                               {status && <Badge variant={status.variant} className="text-[10px] px-1.5 py-0"><AlertTriangle className="mr-1 h-3 w-3" />{status.label}</Badge>}
-                              {item.warranty_expiry && isPast(new Date(item.warranty_expiry)) && <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground">Warranty expired</Badge>}
+                              {item.warranty_expiry && isPast(parseDateOnly(item.warranty_expiry)) && <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground">Warranty expired</Badge>}
                               {itemAttachments.length > 0 && <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground"><Paperclip className="mr-1 h-3 w-3" />{itemAttachments.length}</Badge>}
                             </div>
                             {freshness && (
@@ -985,13 +986,13 @@ const HomeInventory = ({ propertyId, itemType = "home_component", warrantyFilter
                               {item.serial_number && <span><strong>S/N:</strong> {item.serial_number}</span>}
                             </div>
                             <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-body text-xs text-muted-foreground">
-                              {item.install_date && <span><strong>Installed:</strong> {format(new Date(item.install_date), "MMM yyyy")}</span>}
-                              {item.last_maintained && <span><strong>Last maintained:</strong> {format(new Date(item.last_maintained), "MMM d, yyyy")}</span>}
-                              {item.expected_replacement && <span><strong>Replace by:</strong> {format(new Date(item.expected_replacement), "MMM yyyy")}</span>}
+                              {item.install_date && <span><strong>Installed:</strong> {formatDateOnly(item.install_date, "MMM yyyy")}</span>}
+                              {item.last_maintained && <span><strong>Last maintained:</strong> {formatDateOnly(item.last_maintained, "MMM d, yyyy")}</span>}
+                              {item.expected_replacement && <span><strong>Replace by:</strong> {formatDateOnly(item.expected_replacement, "MMM yyyy")}</span>}
                               {item.warranty_expiry && (
-                                <span className={isPast(new Date(item.warranty_expiry)) ? "text-destructive/60" : ""}>
-                                  <strong>Warranty:</strong> {format(new Date(item.warranty_expiry), "MMM yyyy")}
-                                  {isPast(new Date(item.warranty_expiry)) && " (expired)"}
+                                <span className={isPast(parseDateOnly(item.warranty_expiry)) ? "text-destructive/60" : ""}>
+                                  <strong>Warranty:</strong> {formatDateOnly(item.warranty_expiry, "MMM yyyy")}
+                                  {isPast(parseDateOnly(item.warranty_expiry)) && " (expired)"}
                                 </span>
                               )}
                             </div>
@@ -1093,7 +1094,7 @@ const HomeInventory = ({ propertyId, itemType = "home_component", warrantyFilter
                                   </div>
                                 )}
                                 {status && <Badge variant={status.variant} className="text-[10px] px-1.5 py-0"><AlertTriangle className="mr-1 h-3 w-3" />{status.label}</Badge>}
-                                {item.warranty_expiry && isPast(new Date(item.warranty_expiry)) && <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground">Warranty expired</Badge>}
+                                {item.warranty_expiry && isPast(parseDateOnly(item.warranty_expiry)) && <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground">Warranty expired</Badge>}
                                 {itemAttachments.length > 0 && <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground"><Paperclip className="mr-1 h-3 w-3" />{itemAttachments.length}</Badge>}
                               </div>
                               {freshness && (
@@ -1108,13 +1109,13 @@ const HomeInventory = ({ propertyId, itemType = "home_component", warrantyFilter
                                 {item.serial_number && <span><strong>S/N:</strong> {item.serial_number}</span>}
                               </div>
                               <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-body text-xs text-muted-foreground">
-                                {item.install_date && <span><strong>Installed:</strong> {format(new Date(item.install_date), "MMM yyyy")}</span>}
-                                {item.last_maintained && <span><strong>Last maintained:</strong> {format(new Date(item.last_maintained), "MMM d, yyyy")}</span>}
-                                {item.expected_replacement && <span><strong>Replace by:</strong> {format(new Date(item.expected_replacement), "MMM yyyy")}</span>}
+                                {item.install_date && <span><strong>Installed:</strong> {formatDateOnly(item.install_date, "MMM yyyy")}</span>}
+                                {item.last_maintained && <span><strong>Last maintained:</strong> {formatDateOnly(item.last_maintained, "MMM d, yyyy")}</span>}
+                                {item.expected_replacement && <span><strong>Replace by:</strong> {formatDateOnly(item.expected_replacement, "MMM yyyy")}</span>}
                                 {item.warranty_expiry && (
-                                  <span className={isPast(new Date(item.warranty_expiry)) ? "text-destructive/60" : ""}>
-                                    <strong>Warranty:</strong> {format(new Date(item.warranty_expiry), "MMM yyyy")}
-                                    {isPast(new Date(item.warranty_expiry)) && " (expired)"}
+                                  <span className={isPast(parseDateOnly(item.warranty_expiry)) ? "text-destructive/60" : ""}>
+                                    <strong>Warranty:</strong> {formatDateOnly(item.warranty_expiry, "MMM yyyy")}
+                                    {isPast(parseDateOnly(item.warranty_expiry)) && " (expired)"}
                                   </span>
                                 )}
                                 {item.estimated_value && <span><strong>Value:</strong> ${Number(item.estimated_value).toLocaleString()}</span>}
@@ -1249,7 +1250,7 @@ const HomeInventory = ({ propertyId, itemType = "home_component", warrantyFilter
                   ? (allItemsRaw as any[]).find((i: any) => i.id === item.replaced_by_item_id)
                   : null;
                 const years = item.install_date && item.retired_at
-                  ? differenceInYears(new Date(item.retired_at), new Date(item.install_date))
+                  ? differenceInYears(parseDateOnly(item.retired_at), parseDateOnly(item.install_date))
                   : null;
                 return (
                   <Card key={item.id} className="border-border/50 opacity-60 hover:opacity-100 transition-opacity">
@@ -1262,7 +1263,7 @@ const HomeInventory = ({ propertyId, itemType = "home_component", warrantyFilter
                           </div>
                           <p className="font-body text-xs text-muted-foreground mt-0.5">
                             {item.status === "replaced" ? "Replaced" : "Removed"}
-                            {item.retired_at && ` ${format(new Date(item.retired_at), "MMM d, yyyy")}`}
+                            {item.retired_at && ` ${formatDateOnly(item.retired_at, "MMM d, yyyy")}`}
                             {successor && (
                               <>
                                 {" → "}
@@ -1288,7 +1289,7 @@ const HomeInventory = ({ propertyId, itemType = "home_component", warrantyFilter
                           </p>
                           {item.install_date && item.retired_at && (
                             <p className="font-body text-[11px] text-muted-foreground/80 mt-0.5">
-                              Served {format(new Date(item.install_date), "MMM yyyy")} → {format(new Date(item.retired_at), "MMM yyyy")}
+                              Served {formatDateOnly(item.install_date, "MMM yyyy")} → {formatDateOnly(item.retired_at, "MMM yyyy")}
                               {years != null && ` (${years} year${years === 1 ? "" : "s"})`}
                             </p>
                           )}

@@ -13,6 +13,7 @@ import { usePropertyValuations } from "@/hooks/usePropertyValuations";
 import { usePropertyEquityForProperty } from "@/hooks/usePropertyEquity";
 import { format, parseISO } from "date-fns";
 import type { Tables } from "@/integrations/supabase/types";
+import { todayDateOnly } from "@/lib/dateOnly";
 
 interface ValueAppreciationChartProps {
   property: Tables<"properties">;
@@ -127,7 +128,7 @@ const ValueAppreciationChart = ({ property }: ValueAppreciationChartProps) => {
       });
 
       // Extend cost basis to the latest date on the chart (market or today)
-      const today = new Date().toISOString().slice(0, 10);
+      const today = todayDateOnly();
       const lastMarketDate = marketPoints.length > 0 ? marketPoints[marketPoints.length - 1].date : null;
       const extendTo = lastMarketDate && lastMarketDate > today ? lastMarketDate : today;
       const lastCostDate = costBasisPoints[costBasisPoints.length - 1]?.date;

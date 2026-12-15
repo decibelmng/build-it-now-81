@@ -10,6 +10,7 @@ import {
   migrateOldRegistry,
   type HomeSystemsRegistry,
 } from "@/lib/homeSystemsRegistry";
+import { parseDateOnly } from "@/lib/dateOnly";
 
 export interface SystemCostProfile {
   key: string;
@@ -189,7 +190,7 @@ export function calculateForecast(
     personalizedCategories.add(item.category);
     personalizedCompKeys.add(profile.key);
 
-    const installYear = new Date(item.install_date).getFullYear();
+    const installYear = parseDateOnly(item.install_date).getFullYear();
     const lifespan = profile.lifespanYears;
     const age = currentYear - installYear;
     const yearsRemaining = Math.max(0, lifespan - age);

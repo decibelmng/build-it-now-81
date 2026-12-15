@@ -27,7 +27,7 @@ const WarrantyAlerts = ({ onNavigate }: WarrantyAlertsProps) => {
         .eq("property_id", activePropertyId!)
         .eq("status", "active")
         .not("warranty_expiry", "is", null)
-        .lte("warranty_expiry", future.toISOString().split("T")[0])
+        .lte("warranty_expiry", format(future, "yyyy-MM-dd"))
         .order("warranty_expiry", { ascending: true });
       if (error) throw error;
       return (data || []).map((item) => ({

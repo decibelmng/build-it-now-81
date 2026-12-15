@@ -22,6 +22,7 @@ import {
   documentSchema, validateForm, validateFiles,
   appraisalSchema, mortgageUpdateSchema, taxAssessmentSchema,
 } from "@/lib/schemas";
+import { parseDateOnly, todayDateOnly } from "@/lib/dateOnly";
 
 interface Props {
   open: boolean;
@@ -53,7 +54,7 @@ const CurrencyInput = ({ value, onChange, id, placeholder }: { value: string; on
   </div>
 );
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayDateOnly();
 
 // ── APPRAISAL STEP (module scope) ──
 function AppraisalStep({ propertyId, userId, uploadedDocId, currentProperty, closeDialog, defaultDate, onSaved }: {
@@ -671,7 +672,7 @@ const DocumentUploadDialog = ({ open, onOpenChange, properties, onComplete, defa
                 <SelectItem value="none" className="font-body text-xs">No maintenance link</SelectItem>
                 {maintenanceLogs.map((log: any) => (
                   <SelectItem key={log.id} value={log.id} className="font-body text-xs">
-                    {log.title}{log.scheduled_date ? ` — ${new Date(log.scheduled_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}
+                    {log.title}{log.scheduled_date ? ` — ${parseDateOnly(log.scheduled_date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}
                   </SelectItem>
                 ))}
               </SelectContent>

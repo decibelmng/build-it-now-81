@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Star, FileText, Upload, Wrench, User, Package } from "lucide-react";
 import { CATEGORY_LABELS } from "./constants";
+import { parseDateOnly } from "@/lib/dateOnly";
 
 interface Props {
   docs: any[];
@@ -83,7 +84,7 @@ const GridCard = ({ doc, onClick }: { doc: any; onClick: () => void }) => {
           <SourceIcon source={source} />
           {date && (
             <span className="text-[10px] text-muted-foreground">
-              {new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+              {parseDateOnly(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
             </span>
           )}
         </div>

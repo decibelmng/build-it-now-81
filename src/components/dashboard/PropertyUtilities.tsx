@@ -30,6 +30,7 @@ import { useAccessRole } from "@/hooks/useAccessRole";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import PropertyFilterBar from "@/components/dashboard/PropertyFilterBar";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
+import { parseDateOnly } from "@/lib/dateOnly";
 
 // ── Service type config ──
 type ServiceType = {
@@ -739,7 +740,7 @@ const PaymentHistory = ({ utility, payments, onDelete }: any) => {
   for (const p of payments) byMonth[format(parseISO(p.payment_month), "yyyy-MM")] = p;
   const budget = utility.budget_amount ? Number(utility.budget_amount) : null;
   const ytd = payments
-    .filter((p: any) => new Date(p.payment_month).getFullYear() === now.getFullYear())
+    .filter((p: any) => parseDateOnly(p.payment_month).getFullYear() === now.getFullYear())
     .reduce((s: number, p: any) => s + Number(p.amount), 0);
   return (
     <div className="mt-4 rounded-lg border border-border/50 bg-secondary/30 p-3">

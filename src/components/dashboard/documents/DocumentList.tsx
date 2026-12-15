@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { CATEGORY_LABELS } from "./constants";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { parseDateOnly } from "@/lib/dateOnly";
 
 interface Props {
   docs: any[];
@@ -144,7 +145,7 @@ const DocumentList = ({ docs, onSelect }: Props) => {
                   </td>
                   <td className="px-3 py-3 hidden sm:table-cell">
                     <span className="font-body text-xs text-muted-foreground">
-                      {date ? new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}
+                      {date ? parseDateOnly(date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}
                     </span>
                   </td>
                   <td className="px-3 py-3 hidden lg:table-cell">

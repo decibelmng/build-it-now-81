@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Download, Trash2, Loader2, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { todayDateOnly } from "@/lib/dateOnly";
 
 const YourDataSection = () => {
   const { user, signOut } = useAuth();
@@ -65,7 +66,7 @@ const YourDataSection = () => {
 
       const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
-      const date = new Date().toISOString().slice(0, 10);
+      const date = todayDateOnly();
       const a = document.createElement("a");
       a.href = url;
       a.download = `homelog-export-${date}.json`;

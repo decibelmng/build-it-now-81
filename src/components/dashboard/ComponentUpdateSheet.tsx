@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { calculateComponentCompleteness } from "@/lib/componentCompleteness";
+import { format } from "date-fns";
+import { parseDateOnly } from "@/lib/dateOnly";
 
 const WARRANTY_OPTIONS = [
   { value: "1", label: "1 year" },
@@ -279,9 +281,9 @@ const ComponentUpdateSheet = ({
 };
 
 function calculateWarrantyExpiry(startDate: string, years: number): string {
-  const d = new Date(startDate);
+  const d = parseDateOnly(startDate);
   d.setFullYear(d.getFullYear() + years);
-  return d.toISOString().split("T")[0];
+  return format(d, "yyyy-MM-dd");
 }
 
 export default ComponentUpdateSheet;

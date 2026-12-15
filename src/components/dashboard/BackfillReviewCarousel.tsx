@@ -15,6 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { calculateComponentCompleteness } from "@/lib/componentCompleteness";
 import { cn } from "@/lib/utils";
+import { formatDateOnly, parseDateOnly } from "@/lib/dateOnly";
 
 const WARRANTY_OPTIONS = [
   { value: "1", label: "1 year" },
@@ -356,7 +357,7 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
             Item {currentIndex + 1} of {total}: {item!.logTitle}
           </h2>
           <p className="font-body text-xs text-muted-foreground mb-4">
-            From your log entry on {item!.logDate ? format(new Date(item!.logDate), "MMM d, yyyy") : "unknown date"}
+            From your log entry on {item!.logDate ? formatDateOnly(item!.logDate, "MMM d, yyyy") : "unknown date"}
           </p>
 
           {/* Detected Component */}
@@ -385,7 +386,7 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
           {/* Pre-filled data chips */}
           <div className="flex flex-wrap gap-2 mb-4">
             {item!.logDate && (
-              <Badge variant="outline" className="font-body text-xs">📅 {format(new Date(item!.logDate), "MMM d, yyyy")}</Badge>
+              <Badge variant="outline" className="font-body text-xs">📅 {formatDateOnly(item!.logDate, "MMM d, yyyy")}</Badge>
             )}
             {item!.logCost != null && (
               <Badge variant="outline" className="font-body text-xs">💰 ${item!.logCost.toLocaleString()}</Badge>
@@ -464,9 +465,9 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
 };
 
 function calcExpiry(startDate: string, years: number): string {
-  const d = new Date(startDate);
+  const d = parseDateOnly(startDate);
   d.setFullYear(d.getFullYear() + years);
-  return d.toISOString().split("T")[0];
+  return format(d, "yyyy-MM-dd");
 }
 
 export default BackfillReviewCarousel;

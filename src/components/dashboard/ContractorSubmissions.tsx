@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CheckCircle2, XCircle, Clock, Eye, UserPlus, Download, Home } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
 import { indexContractorSubmissionFiles } from "@/lib/documentIndexing";
 import LinkedDocuments from "@/components/dashboard/documents/LinkedDocuments";
 import ExpenseTypeField from "@/components/dashboard/ExpenseTypeField";
@@ -18,6 +17,7 @@ import { SERVICE_CATEGORY_TO_SYSTEM } from "@/lib/homeSystemsRegistry";
 import ComponentUpdateSheet from "@/components/dashboard/ComponentUpdateSheet";
 import PropertyFilterBar from "@/components/dashboard/PropertyFilterBar";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
+import { formatDateOnly } from "@/lib/dateOnly";
 
 const statusConfig: Record<string, { label: string; icon: React.ElementType; variant: "default" | "secondary" | "destructive" }> = {
   pending: { label: "Pending", icon: Clock, variant: "secondary" },
@@ -292,7 +292,7 @@ const ContractorSubmissions = () => {
                         </Badge>
                       </div>
                       <p className="text-xs text-muted-foreground truncate">
-                        {sub.contractor_contact_name} · {format(new Date(sub.service_date), "MMM d, yyyy")}
+                        {sub.contractor_contact_name} · {formatDateOnly(sub.service_date, "MMM d, yyyy")}
                         {sub.cost && ` · $${Number(sub.cost).toFixed(2)}`}
                       </p>
                     </div>
@@ -319,7 +319,7 @@ const ContractorSubmissions = () => {
                   <div><span className="text-muted-foreground">Company</span><p className="font-medium">{selected.contractor_company_name}</p></div>
                   {selected.contractor_email && <div><span className="text-muted-foreground">Email</span><p>{selected.contractor_email}</p></div>}
                   {selected.contractor_phone && <div><span className="text-muted-foreground">Phone</span><p>{selected.contractor_phone}</p></div>}
-                  <div><span className="text-muted-foreground">Service Date</span><p>{format(new Date(selected.service_date), "MMM d, yyyy")}</p></div>
+                  <div><span className="text-muted-foreground">Service Date</span><p>{formatDateOnly(selected.service_date, "MMM d, yyyy")}</p></div>
                   <div><span className="text-muted-foreground">Category</span><p>{selected.service_category}</p></div>
                   {selected.cost && <div><span className="text-muted-foreground">Cost</span><p className="font-medium">${Number(selected.cost).toFixed(2)}</p></div>}
                   <div><span className="text-muted-foreground">Property</span><p>{getPropertyName(selected.property_id)}</p></div>

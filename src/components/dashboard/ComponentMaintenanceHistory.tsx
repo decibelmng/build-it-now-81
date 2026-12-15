@@ -10,8 +10,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Plus, History, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { format } from "date-fns";
 import { calculateComponentCompleteness } from "@/lib/componentCompleteness";
+import { formatDateOnly } from "@/lib/dateOnly";
 
 interface ComponentMaintenanceHistoryProps {
   componentId: string;
@@ -148,7 +148,7 @@ const ComponentMaintenanceHistory = ({ componentId, propertyId, component, onNav
                 <div className="flex-1 min-w-0">
                   <span className="font-body text-xs font-medium">{log.title}</span>
                   <div className="flex gap-3 font-body text-[10px] text-muted-foreground">
-                    {logDate && <span>{format(new Date(logDate), "MMM d, yyyy")}</span>}
+                    {logDate && <span>{formatDateOnly(logDate, "MMM d, yyyy")}</span>}
                     {log.cost && <span>${Number(log.cost).toLocaleString()}</span>}
                     {(log as any).home_contacts?.name && <span>{(log as any).home_contacts.name}</span>}
                   </div>
@@ -200,7 +200,7 @@ const ComponentMaintenanceHistory = ({ componentId, propertyId, component, onNav
                       <div className="flex-1 min-w-0">
                         <span className="font-body text-sm font-medium">{log.title}</span>
                         <div className="flex gap-2 font-body text-[10px] text-muted-foreground">
-                          {logDate && <span>{format(new Date(logDate), "MMM d, yyyy")}</span>}
+                          {logDate && <span>{formatDateOnly(logDate, "MMM d, yyyy")}</span>}
                           {log.cost && <span>${Number(log.cost).toLocaleString()}</span>}
                           <Badge variant="outline" className="text-[9px] px-1 py-0">{log.category}</Badge>
                         </div>

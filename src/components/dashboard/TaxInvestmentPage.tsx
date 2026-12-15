@@ -21,6 +21,7 @@ import BusinessFundsCard from "@/components/dashboard/BusinessFundsCard";
 import type { Tables } from "@/integrations/supabase/types";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import { MoneyTabs } from "@/components/property/SectionTabs";
+import { parseDateOnly } from "@/lib/dateOnly";
 
 const fmtCurrency = (n: number | null | undefined) =>
   n != null ? `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "$—";
@@ -161,7 +162,7 @@ const TaxInvestmentPage = ({ view = "basis" }: { view?: MoneyView }) => {
       if (sortBy === "cost") return (Number(b.cost) || 0) - (Number(a.cost) || 0);
       const da = a.completed_date || a.scheduled_date || a.created_at;
       const db = b.completed_date || b.scheduled_date || b.created_at;
-      return new Date(db).getTime() - new Date(da).getTime();
+      return parseDateOnly(db).getTime() - parseDateOnly(da).getTime();
     });
     return items;
   }, [improvementLogs, yearFilter, categoryFilter, sortBy]);

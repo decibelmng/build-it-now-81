@@ -11,6 +11,7 @@ import PropertyFilterBar from "@/components/dashboard/PropertyFilterBar";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import type { Tables } from "@/integrations/supabase/types";
 import { getPropertyDisplayName } from "@/lib/propertyDisplay";
+import { format } from "date-fns";
 
 type Property = Tables<"properties">;
 
@@ -35,7 +36,7 @@ const HomeInventoryPage = ({ onNavigate }: HomeInventoryPageProps) => {
         .from("home_items")
         .select("id", { count: "exact", head: true })
         .not("warranty_expiry", "is", null)
-        .lte("warranty_expiry", future.toISOString().split("T")[0]);
+        .lte("warranty_expiry", format(future, "yyyy-MM-dd"));
       if (error) throw error;
       return count || 0;
     },

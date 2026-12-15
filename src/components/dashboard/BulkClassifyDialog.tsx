@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
 import { TrendingUp, Save } from "lucide-react";
+import { formatDateOnly } from "@/lib/dateOnly";
 
 interface BulkClassifyDialogProps {
   open: boolean;
@@ -105,7 +106,7 @@ const BulkClassifyDialog = ({ open, onOpenChange }: BulkClassifyDialogProps) => 
                   <div className="flex-1 min-w-0">
                     <p className="font-body text-sm font-medium truncate">{entry.title}</p>
                     <p className="font-body text-xs text-muted-foreground">
-                      {entry.properties?.name} · {entry.scheduled_date ? format(new Date(entry.scheduled_date), "MMM d, yyyy") : format(new Date(entry.created_at), "MMM d, yyyy")}
+                      {entry.properties?.name} · {entry.scheduled_date ? formatDateOnly(entry.scheduled_date, "MMM d, yyyy") : format(new Date(entry.created_at), "MMM d, yyyy")}
                     </p>
                   </div>
                   <span className="font-body text-sm font-medium shrink-0">

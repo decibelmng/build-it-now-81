@@ -1481,7 +1481,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
           onOpenChange={(o) => { if (!o) setReplaceDialog(null); }}
           existingName={replaceDialog.existing.name}
           onYes={async () => {
-            const retired = replaceDialog.logDate || new Date().toISOString().split("T")[0];
+            const retired = replaceDialog.logDate || todayDateOnly();
             const { error } = await supabase
               .from("home_items")
               .update({
@@ -1509,7 +1509,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
               prefill: {
                 name: replaceDialog.existing.name,
                 system_key: (replaceDialog.existing as any).system_key || "",
-                install_date: replaceDialog.logDate || new Date().toISOString().split("T")[0],
+                install_date: replaceDialog.logDate || todayDateOnly(),
                 purchase_price: replaceDialog.logCost || "",
               },
               retirement_log_id: replaceDialog.logId,
