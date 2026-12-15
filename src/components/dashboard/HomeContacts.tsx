@@ -18,7 +18,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Users, Phone, Mail, Trash2, Building2, Wrench, DollarSign, ChevronDown, ChevronUp, Zap, Paperclip, MoreVertical, Pencil, Star, Archive, ArchiveRestore, Globe, Search, Sparkles, MapPin } from "lucide-react";
+import { Plus, Users, Phone, Mail, Trash2, Building2, Wrench, DollarSign, ChevronDown, ChevronUp, Zap, Paperclip, MoreVertical, Pencil, Star, Archive, ArchiveRestore, Globe, Search, Sparkles, MapPin, User } from "lucide-react";
+import { contactPrimary, contactSecondary, contactLabel, compareContacts, hasContactName, CONTACT_NAME_REQUIRED } from "@/lib/contactDisplay";
 import { useToast } from "@/hooks/use-toast";
 import LinkedDocuments from "@/components/dashboard/documents/LinkedDocuments";
 import { contactSchema, normalizeWebsiteUrl, validateForm } from "@/lib/schemas";
@@ -65,6 +66,7 @@ const HomeContacts = () => {
   const [expandedContact, setExpandedContact] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [search, setSearch] = useState("");
+  const [nameError, setNameError] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string; jobs: number } | null>(null);
 
   const [dupMatch, setDupMatch] = useState<any | null>(null);
@@ -86,8 +88,7 @@ const HomeContacts = () => {
       const { data, error } = await supabase
         .from("home_contacts")
         .select("*, properties(name)")
-        .order("is_preferred", { ascending: false })
-        .order("name");
+        .order("is_preferred", { ascending: false });
       if (error) throw error;
       return data;
     },
@@ -169,12 +170,14 @@ const HomeContacts = () => {
     setForm({ ...emptyForm, property_id: pref });
     setDupMatch(null);
     setDupConfirmed(false);
+    setNameError(false);
     setDialogOpen(true);
   };
 
   const openEditDialog = (c: any) => {
     setDupMatch(null);
     setDupConfirmed(false);
+    setNameError(false);
     setEditingId(c.id);
     setForm({
       name: c.name ?? "",
@@ -193,6 +196,7 @@ const HomeContacts = () => {
 
   const saveContact = useMutation({
     mutationFn: async (vars?: { force?: boolean }) => {
+      if (!hasContactName(form)) { setNameError(true); return "invalid" as const; }
       const validation = validateForm(contactSchema, form);
       if (!validation.success) throw new Error(validation.error);
 
@@ -226,7 +230,7 @@ const HomeContacts = () => {
       }
     },
     onSuccess: (res) => {
-      if (res === "duplicate") return;
+      if (res === "duplicate" || res === "invalid") return;
       setDupMatch(null);
       setDupConfirmed(false);
       queryClient.invalidateQueries({ queryKey: ["home_contacts"] });
@@ -304,7 +308,7 @@ const HomeContacts = () => {
         c.email?.toLowerCase().includes(q) ||
         c.phone?.toLowerCase().includes(q)
       );
-    });
+    }).sort((a: any, b: any) => (Number(!!b.is_preferred) - Number(!!a.is_preferred)) || compareContacts(a, b));
   }, [contacts, search, showArchived, selectedPropertyId]);
 
   const archivedCount = contacts.filter((c: any) => c.is_archived).length;
@@ -376,7 +380,7 @@ const HomeContacts = () => {
     setForm({
       ...emptyForm,
       property_id: primaryProperty.id,
-      name: s.display_name ?? "",
+      name: "",
       company: s.display_name ?? "",
       role: s.role ?? "other",
       phone: s.phone_normalized ?? "",
@@ -450,26 +454,10 @@ const HomeContacts = () => {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label className="font-body">Name *</Label>
-                <Input placeholder="John Smith" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required className="font-body" />
-              </div>
-              <div className="space-y-2">
-                <Label className="font-body">Role</Label>
-                <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
-                  <SelectTrigger className="font-body"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {roles.map((r) => (
-                      <SelectItem key={r.value} value={r.value} className="font-body">{r.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
             <div className="space-y-2 relative">
-              <Label className="font-body">Company</Label>
-              <Input placeholder="ABC Plumbing" value={form.company} onChange={(e) => setForm({ ...form, company: e.target.value })} className="font-body" />
+              <Label className="font-body">Business name</Label>
+              <Input placeholder="ABC Plumbing" value={form.company} onChange={(e) => { setNameError(false); setForm({ ...form, company: e.target.value }); }} aria-invalid={nameError} className="font-body" />
+              {nameError && <p role="alert" className="font-body text-xs text-destructive">{CONTACT_NAME_REQUIRED}</p>}
               {isSharableRole && companySuggestions.length > 0 && !editingId && (
                 <div className="rounded-lg border border-border/60 bg-background shadow-sm divide-y divide-border/40 overflow-hidden">
                   <div className="px-3 py-1.5 bg-muted/40 flex items-center gap-1.5">
@@ -497,6 +485,23 @@ const HomeContacts = () => {
                   ))}
                 </div>
               )}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="font-body">Contact person</Label>
+                <Input placeholder="John Smith (optional)" value={form.name} onChange={(e) => { setNameError(false); setForm({ ...form, name: e.target.value }); }} className="font-body" />
+              </div>
+              <div className="space-y-2">
+                <Label className="font-body">Role</Label>
+                <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v })}>
+                  <SelectTrigger className="font-body"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {roles.map((r) => (
+                      <SelectItem key={r.value} value={r.value} className="font-body">{r.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
@@ -535,7 +540,7 @@ const HomeContacts = () => {
             {dupMatch && (
               <div role="alert" className="rounded-lg border border-accent/50 bg-accent/10 p-3 space-y-2">
                 <p className="font-body text-sm font-medium">
-                  Possible duplicate: {dupMatch.name}{dupMatch.company ? `, ${dupMatch.company}` : ""}
+                  Possible duplicate: {contactLabel(dupMatch)}
                 </p>
                 <div className="flex gap-2">
                   <Button type="button" size="sm" variant="outline" className="font-body text-xs" onClick={() => openEditDialog(dupMatch)}>Edit existing</Button>
@@ -548,7 +553,7 @@ const HomeContacts = () => {
               <Button
                 type="submit"
                 className="w-full rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body font-semibold"
-                disabled={saveContact.isPending || !form.property_id || !form.name}
+                disabled={saveContact.isPending || !form.property_id}
               >
                 {saveContact.isPending ? "Saving..." : editingId ? "Save changes" : "Add Contact"}
               </Button>
@@ -668,15 +673,15 @@ const HomeContacts = () => {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <h4 className="font-display text-sm font-semibold truncate">{contact.name}</h4>
+                          <h4 className="font-display text-sm font-semibold truncate">{contactPrimary(contact)}</h4>
                           {contact.is_preferred && (
                             <Star className="h-3.5 w-3.5 fill-accent text-accent" aria-label="Preferred" />
                           )}
                         </div>
                         <p className="font-body text-xs text-muted-foreground">
                           {contact.properties?.name}
-                          {contact.company && (
-                            <span className="inline-flex items-center gap-1 ml-2"><Building2 className="h-3 w-3" />{contact.company}</span>
+                          {contactSecondary(contact) && (
+                            <span className="inline-flex items-center gap-1 ml-2"><User className="h-3 w-3" />{contactSecondary(contact)}</span>
                           )}
                         </p>
                         <div className="mt-1 flex flex-wrap gap-3 font-body text-xs text-muted-foreground">
@@ -754,7 +759,7 @@ const HomeContacts = () => {
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
                             className="text-destructive focus:text-destructive"
-                            onClick={() => setDeleteTarget({ id: contact.id, name: contact.name, jobs: stats.jobs })}
+                            onClick={() => setDeleteTarget({ id: contact.id, name: contactPrimary(contact), jobs: stats.jobs })}
                           >
                             <Trash2 className="mr-2 h-4 w-4" /> Delete
                           </DropdownMenuItem>

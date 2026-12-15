@@ -31,3 +31,6 @@
 ## Photos
 - Photos are `documents` rows (display_type photo or image/* file); helpers, cover choice and the shared delete live in `src/lib/photos.ts`; why: no separate photo table, one delete path with Documents.
 - Cover photo is `properties.cover_photo_document_id`, set only via `set_property_cover_photo` RPC; a trigger requires the document to belong to that property; why: editors lack direct update on properties.
+
+## Contacts
+- Every place a contact is shown, picked, sorted or exported uses `contactPrimary`/`contactSecondary`/`contactLabel`/`compareContacts` from `src/lib/contactDisplay.ts` (business name first); `home_contacts.name` may be "" and is never filled from the company; why: most contacts are businesses.

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { contactLabel, compareContacts, hasContactName, CONTACT_NAME_REQUIRED } from "@/lib/contactDisplay";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -66,6 +67,7 @@ const RecurringTemplates = () => {
     estimated_cost: "", interval_months: "12", next_due_date: "", contact_id: "",
   });
   const [showNewContact, setShowNewContact] = useState(false);
+  const [newContactError, setNewContactError] = useState(false);
   const [newContact, setNewContact] = useState({ name: "", role: "other", company: "", phone: "", email: "" });
 
   const { data: properties = [] } = useQuery({
@@ -138,7 +140,11 @@ const RecurringTemplates = () => {
 
       let targetContactId = form.contact_id === "none" ? null : form.contact_id || null;
 
-      if (showNewContact && newContact.name.trim()) {
+      if (showNewContact && !hasContactName(newContact)) {
+        setNewContactError(true);
+        throw new Error(CONTACT_NAME_REQUIRED);
+      }
+      if (showNewContact) {
         const contactValidation = validateForm(contactSchema, {
           name: newContact.name,
           email: newContact.email || undefined,
@@ -253,7 +259,7 @@ const RecurringTemplates = () => {
     if (!contactId) return null;
     const contact = allContacts.find((c: any) => c.id === contactId);
     if (!contact) return null;
-    return contact.company ? `${contact.name} (${contact.company})` : contact.name;
+    return contactLabel(contact);
   };
 
   return (
@@ -352,9 +358,9 @@ const RecurringTemplates = () => {
                         {form.property_id && (
                           <SelectItem value="__new__" className="font-body font-semibold text-accent">+ Add New Contractor</SelectItem>
                         )}
-                        {contacts.map((c: any) => (
+                        {[...contacts].sort(compareContacts).map((c: any) => (
                           <SelectItem key={c.id} value={c.id} className="font-body">
-                            {c.name}{c.company ? ` — ${c.company}` : ""} ({c.role})
+                            {contactLabel(c)} ({c.role})
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -379,14 +385,15 @@ const RecurringTemplates = () => {
                       </button>
                     </div>
                     <div className="space-y-2">
-                      <Label className="font-body text-xs">Name *</Label>
+                      <Label className="font-body text-xs">Business name</Label>
                       <Input
-                        placeholder="Contractor name"
-                        value={newContact.name}
-                        onChange={(e) => setNewContact({ ...newContact, name: e.target.value })}
-                        required
+                        placeholder="ABC Plumbing"
+                        value={newContact.company}
+                        onChange={(e) => { setNewContactError(false); setNewContact({ ...newContact, company: e.target.value }); }}
+                        aria-invalid={newContactError}
                         className="font-body"
                       />
+                      {newContactError && <p role="alert" className="font-body text-xs text-destructive">{CONTACT_NAME_REQUIRED}</p>}
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-2">
@@ -401,8 +408,8 @@ const RecurringTemplates = () => {
                         </Select>
                       </div>
                       <div className="space-y-2">
-                        <Label className="font-body text-xs">Company</Label>
-                        <Input placeholder="Company" value={newContact.company} onChange={(e) => setNewContact({ ...newContact, company: e.target.value })} className="font-body" />
+                        <Label className="font-body text-xs">Contact person</Label>
+                        <Input placeholder="John Smith (optional)" value={newContact.name} onChange={(e) => { setNewContactError(false); setNewContact({ ...newContact, name: e.target.value }); }} className="font-body" />
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-3">

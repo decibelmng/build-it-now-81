@@ -1,4 +1,5 @@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { contactPrimary, contactLabel, compareContacts } from "@/lib/contactDisplay";
 import { defaultBuyerInclude } from "@/lib/buyerSafe";
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -705,7 +706,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
       let contactName = "";
       if (contact_id) {
         const c = contacts.find((ct) => ct.id === contact_id);
-        contactName = c ? c.name : "";
+        contactName = c ? contactPrimary(c) : "";
       } else if (showNewVendor) {
         contactName = newVendor.name;
       }
@@ -1068,9 +1069,9 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                     <SelectTrigger aria-label="Vendor" className="font-body"><SelectValue placeholder="Select vendor (optional)" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__" className="font-body text-muted-foreground">No vendor</SelectItem>
-                      {contacts.map((c) => (
+                      {[...contacts].sort(compareContacts).map((c) => (
                         <SelectItem key={c.id} value={c.id} className="font-body">
-                          {c.name}{c.company ? ` · ${c.company}` : ""}
+                          {contactLabel(c)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -1395,7 +1396,7 @@ const MaintenanceLogSection = ({ onNavigate }: { onNavigate?: (section: string) 
                         {log.home_contacts && (
                           <p className="font-body text-xs text-accent">
                             <Users className="mr-1 inline h-3 w-3" />
-                            {log.home_contacts.name}{log.home_contacts.company ? ` · ${log.home_contacts.company}` : ""}
+                            {contactLabel(log.home_contacts)}
                           </p>
                         )}
                         {log.status === "completed" && log.completed_date && (

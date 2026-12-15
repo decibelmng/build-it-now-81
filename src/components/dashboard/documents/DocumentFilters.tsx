@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { contactLabel, compareContacts } from "@/lib/contactDisplay";
 import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { Button } from "@/components/ui/button";
@@ -149,9 +150,9 @@ const FilterControls = ({ filters, onChange, onClear, contacts }: Omit<Props, "a
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all" className="font-body text-xs">All Contractors</SelectItem>
-            {contacts.map((c) => (
+            {[...contacts].sort(compareContacts).map((c) => (
               <SelectItem key={c.id} value={c.id} className="font-body text-xs">
-                {c.name}{c.company ? ` · ${c.company}` : ""}
+                {contactLabel(c)}
               </SelectItem>
             ))}
           </SelectContent>

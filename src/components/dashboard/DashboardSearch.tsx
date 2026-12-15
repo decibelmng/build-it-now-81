@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { contactPrimary, contactSecondary } from "@/lib/contactDisplay";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
@@ -69,8 +70,8 @@ const DashboardSearch = () => {
       ...(contacts.data ?? []).map((c) => ({
         type: "contact" as const,
         id: c.id,
-        title: c.name,
-        subtitle: `${c.role}${c.company ? ` · ${c.company}` : ""}`,
+        title: contactPrimary(c),
+        subtitle: `${c.role}${contactSecondary(c) ? ` · ${contactSecondary(c)}` : ""}`,
       })),
     ];
 

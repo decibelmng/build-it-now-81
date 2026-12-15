@@ -61,7 +61,8 @@ const urlOrEmpty = z
   }, { message: "Enter a valid URL" });
 
 export const contactSchema = z.object({
-  name: z.string().min(1, "Name is required").max(200),
+  // May be empty: a contact needs a business name or a person (checked with hasContactName).
+  name: z.string().max(200),
   email: z.string().email("Invalid email").optional().or(z.literal("")),
   phone: z.string().max(20).optional(),
   company: z.string().max(200).optional(),

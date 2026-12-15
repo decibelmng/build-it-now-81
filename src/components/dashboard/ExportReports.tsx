@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { contactPrimary, contactSecondary } from "@/lib/contactDisplay";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
@@ -162,7 +163,7 @@ const ExportReports = () => {
         .select("*, properties(name)")
         .in("property_id", propIds);
 
-      const headers = ["Type", "Property", "Name", "Detail 1", "Detail 2", "Detail 3"];
+      const headers = ["Type", "Property", "Name", "Detail 1", "Detail 2", "Detail 3", "Contact person"];
       const rows: string[][] = [];
 
       propsToExport.forEach((p) => {
@@ -176,8 +177,8 @@ const ExportReports = () => {
 
       (contacts || []).forEach((c: any) => {
         rows.push([
-          "Contact", c.properties?.name || "", c.name,
-          c.role, c.phone || "", c.email || "",
+          "Contact", c.properties?.name || "", contactPrimary(c),
+          c.role, c.phone || "", c.email || "", contactSecondary(c) || "",
         ]);
       });
 

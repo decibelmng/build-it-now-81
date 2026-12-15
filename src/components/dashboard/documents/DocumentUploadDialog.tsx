@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { contactLabel, compareContacts } from "@/lib/contactDisplay";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -694,8 +695,8 @@ const DocumentUploadDialog = ({ open, onOpenChange, properties, onComplete, defa
               <SelectTrigger className="font-body text-xs h-9"><SelectValue placeholder="Link to contractor" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="none" className="font-body text-xs">No contractor link</SelectItem>
-                {contacts.map((c: any) => (
-                  <SelectItem key={c.id} value={c.id} className="font-body text-xs">{c.name}{c.company ? ` · ${c.company}` : ""}</SelectItem>
+                {[...contacts].sort(compareContacts).map((c: any) => (
+                  <SelectItem key={c.id} value={c.id} className="font-body text-xs">{contactLabel(c)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

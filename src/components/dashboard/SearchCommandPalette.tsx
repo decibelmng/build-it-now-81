@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { contactPrimary, contactSecondary } from "@/lib/contactDisplay";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { CommandDialog, CommandInput, CommandList, CommandEmpty, CommandGroup, CommandItem } from "@/components/ui/command";
@@ -82,8 +83,8 @@ const SearchCommandPalette = ({ open, onOpenChange, onNavigate }: SearchCommandP
         ...(contacts.data ?? []).map((c) => ({
           type: "contact" as const,
           id: c.id,
-          title: c.name,
-          subtitle: `${c.role}${c.company ? ` · ${c.company}` : ""}`,
+          title: contactPrimary(c),
+          subtitle: `${c.role}${contactSecondary(c) ? ` · ${contactSecondary(c)}` : ""}`,
           section: "contacts",
         })),
       ];
