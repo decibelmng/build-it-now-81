@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Home, Wrench, DollarSign, Clock, CheckCircle2, AlertTriangle, FileText, Users, TrendingUp, X, Shield, Sparkles, ArrowUpRight, Receipt } from "lucide-react";
+import { Home, Wrench, DollarSign, Clock, CheckCircle2, AlertTriangle, FileText, Users, TrendingUp, X, Shield, Sparkles, ArrowUpRight, Receipt, CalendarClock, ChevronRight } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { useCostBasisForProperty } from "@/hooks/useCostBasisSummary";
 import { usePropertyEquityForProperty } from "@/hooks/usePropertyEquity";
@@ -16,11 +17,35 @@ import RegistryMigrationCard from "./RegistryMigrationCard";
 import AnalyticsInsights from "./AnalyticsInsights";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
 import { usePropertyCovers } from "@/hooks/usePropertyCovers";
-import { formatDateOnly, logActivityDate } from "@/lib/dateOnly";
+import { formatDateOnly, logActivityDate, todayDateOnly } from "@/lib/dateOnly";
+import { sectionToPath } from "@/lib/propertyRoutes";
+import { usePropertyForecast } from "@/hooks/usePropertyForecast";
 
+
+// Where each stat card leads when clicked.
+const STAT_CARD_SECTION: Record<string, string> = {
+  "Home Value": "equity",
+  Equity: "equity",
+  Appreciation: "equity",
+  "Cost Basis": "basis",
+  "Pending Tasks": "maintenance",
+  "Total Spent": "maintenance",
+  Completed: "maintenance",
+  "Monthly Savings": "savings",
+  Documents: "documents",
+  Contacts: "contacts",
+  Properties: "properties",
+};
 
 const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => void }) => {
   const { user } = useAuth();
+  const { slug } = useParams<{ slug: string }>();
+  const routerNavigate = useNavigate();
+  // The Overview route passes no onNavigate, so fall back to URL navigation.
+  const goTo = (section: string) => {
+    if (onNavigate) return onNavigate(section);
+    if (slug) routerNavigate(sectionToPath(section, slug));
+  };
 
   const { data: properties = [] } = useQuery({
     queryKey: ["properties", user?.id],
@@ -93,6 +118,20 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
   const { data: basisRow } = useCostBasisForProperty(activePropertyId ?? undefined);
   const activeProperty: any = properties.find((p: any) => p.id === activePropertyId);
 
+  const { forecast, isRenter } = usePropertyForecast(activePropertyId);
+  const showForecast = !!forecast && !isRenter;
+  const monthlySavings = forecast ? `${fmtCurrency(forecast.recommendedMonthlySavings)}/mo` : "—";
+  const confidencePct = forecast ? Math.round(forecast.confidence) : 0;
+  const topSuggestion = forecast?.suggestedItems[0];
+
+  // Next up: open work that has a scheduled date, soonest first.
+  const today = todayDateOnly();
+  const upcomingLogs = scopedLogs
+    .filter((l) => l.status !== "completed" && l.scheduled_date)
+    .sort((a, b) => (a.scheduled_date < b.scheduled_date ? -1 : a.scheduled_date > b.scheduled_date ? 1 : 0));
+  const nextUp = upcomingLogs[0];
+  const overdueCount = upcomingLogs.filter((l) => l.scheduled_date.slice(0, 10) < today).length;
+
   const [dismissedBanner, setDismissedBanner] = useState(false);
   const hasCosts = totalSpent > 0;
   const purchasePrice = Number(basisRow?.purchase_price ?? equity?.purchase_price) || 0;
@@ -157,7 +196,7 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
         },
         {
           label: "Monthly Savings",
-          value: "—",
+          value: monthlySavings,
           icon: Shield,
           color: "text-accent",
         },
@@ -195,13 +234,115 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
           <img src={coverUrl} alt="Home cover photo" className="h-full w-full object-cover" />
         </div>
       )}
-      <div className="mb-6">
-        <h2 className="font-display text-2xl font-bold">Dashboard</h2>
-        <p className="font-body text-sm text-muted-foreground">Your home management at a glance</p>
+      {/* Hero: the state of this home */}
+      <div className="mb-4 rounded-xl bg-primary p-6 text-primary-foreground">
+        <p className="font-body text-xs font-semibold uppercase tracking-widest text-primary-foreground/70">
+          {activeProperty?.name || "My Home"}
+        </p>
+        {showForecast ? (
+          <>
+            <p className="mt-2 font-display text-3xl font-bold md:text-4xl">
+              Set aside {fmtCurrency(forecast!.recommendedMonthlySavings)}/mo
+            </p>
+            <p className="mt-3 font-body text-sm text-primary-foreground/80">
+              Forecast is {confidencePct}% personalized
+            </p>
+            <div
+              className="mt-2 h-1 w-full max-w-xs overflow-hidden rounded-full bg-primary-foreground/20"
+              role="progressbar"
+              aria-valuenow={confidencePct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Forecast personalization"
+            >
+              <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(100, Math.max(0, confidencePct))}%` }} />
+            </div>
+            {topSuggestion && (
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <p className="font-body text-sm">Sharpen it: add {topSuggestion.label}</p>
+                <Button
+                  size="sm"
+                  className="h-7 rounded-full bg-accent px-3 font-body text-xs text-accent-foreground hover:bg-accent/90"
+                  onClick={() => goTo("home-systems")}
+                >
+                  Add
+                </Button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => goTo("savings")}
+              className="mt-4 inline-flex items-center gap-1 font-body text-sm font-medium underline underline-offset-4 hover:text-accent"
+            >
+              See forecast <ChevronRight className="h-4 w-4" />
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="mt-2 font-display text-xl font-semibold md:text-2xl">
+              Log your first expense to start this home's record
+            </p>
+            <Button
+              className="mt-4 rounded-full bg-accent font-body text-accent-foreground hover:bg-accent/90"
+              onClick={() => goTo("maintenance")}
+            >
+              Log an expense
+            </Button>
+          </>
+        )}
       </div>
 
+      {/* Next up */}
+      <Card
+        className="mb-6 cursor-pointer border-border/50 transition-colors hover:border-accent/50"
+        role="button"
+        tabIndex={0}
+        onClick={() => goTo("maintenance")}
+        onKeyDown={(e) => {
+          if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            goTo("maintenance");
+          }
+        }}
+      >
+        <CardContent className="flex items-center gap-3 p-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary">
+            <CalendarClock className="h-5 w-5 text-accent" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-body text-xs uppercase tracking-wide text-muted-foreground">Next up</p>
+            {nextUp ? (
+              <>
+                <p className="truncate font-display text-base font-semibold">{nextUp.title}</p>
+                <p className="font-body text-xs text-muted-foreground">{formatDateOnly(nextUp.scheduled_date)}</p>
+              </>
+            ) : (
+              <p className="font-display text-base font-semibold">Nothing scheduled</p>
+            )}
+          </div>
+          {overdueCount > 0 && (
+            <span className="shrink-0 rounded-full bg-destructive px-2.5 py-0.5 font-body text-xs font-medium text-destructive-foreground">
+              {overdueCount} overdue
+            </span>
+          )}
+          {!nextUp && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="shrink-0 rounded-full font-body text-xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                goTo("maintenance");
+              }}
+            >
+              Schedule maintenance
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Quick Start Checklist */}
-      <QuickStartChecklist onNavigate={(s) => onNavigate?.(s)} />
+      <QuickStartChecklist onNavigate={goTo} />
 
       {/* No PortfolioRollup here — a single-property page never iterates properties. */}
 
@@ -218,7 +359,7 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
               variant="outline"
               size="sm"
               className="mt-2 rounded-full font-body text-xs"
-              onClick={() => onNavigate?.("properties")}
+              onClick={() => goTo("properties")}
             >
               Add Purchase Price
             </Button>
@@ -267,7 +408,7 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
                 variant="outline"
                 size="sm"
                 className="rounded-full font-body"
-                onClick={() => onNavigate?.("properties")}
+                onClick={() => goTo("properties")}
               >
                 Get Started
               </Button>
@@ -279,7 +420,19 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
       {/* Stat cards */}
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-3">
         {statCards.map((stat) => (
-          <Card key={stat.label} className="border-border/50">
+          <Card
+            key={stat.label}
+            className="cursor-pointer border-border/50 transition-colors hover:border-accent/50"
+            role="button"
+            tabIndex={0}
+            onClick={() => goTo(STAT_CARD_SECTION[stat.label] ?? "overview")}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                goTo(STAT_CARD_SECTION[stat.label] ?? "overview");
+              }
+            }}
+          >
             <CardContent className="flex items-center gap-3 p-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-secondary">
                 <stat.icon className={`h-5 w-5 ${stat.color}`} />
@@ -299,16 +452,16 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
       </div>
 
       {/* Registry Migration Card */}
-      {activePropertyId && <RegistryMigrationCard propertyId={activePropertyId} bathroomCount={activeProperty?.bathrooms || undefined} onNavigate={(s) => onNavigate?.(s)} />}
+      {activePropertyId && <RegistryMigrationCard propertyId={activePropertyId} bathroomCount={activeProperty?.bathrooms || undefined} onNavigate={goTo} />}
 
       {/* Component Backfill Card */}
-      <ComponentBackfillCard propertyId={activePropertyId ?? undefined} onNavigate={(s) => onNavigate?.(s)} />
+      <ComponentBackfillCard propertyId={activePropertyId ?? undefined} onNavigate={goTo} />
 
       {/* Quick Log */}
       <QuickLogCard />
 
       {/* Warranty Alerts */}
-      <WarrantyAlerts onNavigate={(s) => onNavigate?.(s)} />
+      <WarrantyAlerts onNavigate={goTo} />
 
       {/* Recent Activity */}
       <Card className="border-border/50">
@@ -323,7 +476,7 @@ const DashboardOverview = ({ onNavigate }: { onNavigate?: (section: string) => v
               </p>
               <Button
                 className="rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body"
-                onClick={() => onNavigate?.("maintenance")}
+                onClick={() => goTo("maintenance")}
               >
                 <Wrench className="mr-2 h-4 w-4" /> Log First Entry
               </Button>

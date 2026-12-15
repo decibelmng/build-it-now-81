@@ -1,6 +1,3 @@
-import { useAuth } from "@/hooks/useAuth";
-import { supabase } from "@/integrations/supabase/client";
-import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -8,56 +5,26 @@ import {
   DollarSign, TrendingUp, Shield, Lightbulb, AlertTriangle, ChevronRight, ArrowUp, ArrowDown, Check,
 } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceDot } from "recharts";
-import { calculateForecast } from "@/lib/savingsForecast";
-import type { HomeItem, PropertyInfo } from "@/lib/savingsForecast";
 import { SYSTEM_PROFILES } from "@/lib/savingsForecast";
 import { setPendingInventoryAction } from "@/lib/pendingInventoryAction";
 import { useHomeSavings } from "@/hooks/useHomeSavings";
 import { useCurrentProperty } from "@/hooks/useCurrentProperty";
+import { usePropertyForecast } from "@/hooks/usePropertyForecast";
 
 interface SavingsForecastProps {
   onNavigate?: (section: string) => void;
 }
 
 const SavingsForecast = ({ onNavigate }: SavingsForecastProps) => {
-  const { user } = useAuth();
   const { activePropertyId } = useCurrentProperty();
   const { depositTotal } = useHomeSavings(activePropertyId);
 
-  const { data: properties = [] } = useQuery({
-    queryKey: ["properties_forecast", user?.id, activePropertyId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("properties")
-        .select("id, year_built, purchase_price, sqft, home_systems, registry_completed, residency_type")
-        .eq("id", activePropertyId!);
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!user && !!activePropertyId,
-  });
+  const { forecast, isRenter } = usePropertyForecast(activePropertyId);
 
-  const { data: homeItems = [] } = useQuery({
-    queryKey: ["home_items_forecast", user?.id, activePropertyId],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("home_items")
-        .select("id, name, category, install_date, expected_replacement, estimated_value, system_key, is_registry_skeleton, status, property_id")
-        .eq("item_type", "home_component")
-        .eq("status", "active")
-        .eq("property_id", activePropertyId!);
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!user && !!activePropertyId,
-  });
+  if (!forecast) return null;
 
-  if (properties.length === 0) return null;
-
-  // Renter panel — when all properties are rentals with no enabled systems
-  const allRenting = properties.every((p: any) => p.residency_type === "renting");
-  const hasEnabledSystems = homeItems.length > 0;
-  if (allRenting && !hasEnabledSystems) {
+  // Renter panel — a rental with no enabled systems
+  if (isRenter) {
     return (
       <Card className="border-border/50">
         <CardHeader>
@@ -105,32 +72,6 @@ const SavingsForecast = ({ onNavigate }: SavingsForecastProps) => {
   }
 
 
-  // Aggregate across all properties (use primary/first property for age & value)
-  const primary = properties[0];
-  const propertyInfo: PropertyInfo = {
-    year_built: primary.year_built,
-    purchase_price: properties.reduce((sum, p) => sum + (Number(p.purchase_price) || 0), 0) || null,
-    sqft: properties.reduce((sum, p) => sum + (Number(p.sqft) || 0), 0) || null,
-  };
-
-  const items: HomeItem[] = homeItems.map((i: any) => ({
-    id: i.id,
-    name: i.name,
-    category: i.category,
-    install_date: i.install_date,
-    expected_replacement: i.expected_replacement,
-    estimated_value: i.estimated_value ? Number(i.estimated_value) : null,
-    system_key: i.system_key || null,
-    is_registry_skeleton: i.is_registry_skeleton || false,
-  }));
-
-  const forecast = calculateForecast(
-    propertyInfo,
-    items,
-    10,
-    (primary as any).home_systems || null,
-    (primary as any).registry_completed || false
-  );
 
   // Chart data
   const chartData = forecast.yearlyTotals.map((yt) => ({
