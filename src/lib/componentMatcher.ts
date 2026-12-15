@@ -18,7 +18,7 @@ interface MatchResult {
 
 const KEYWORD_MAP: [string[], string][] = [
   [["roof", "shingle", "gutter", "flashing"], "Roof"],
-  [["hvac", "furnace", "ac", "heat pump", "air handler", "air conditioning"], "HVAC System"],
+  [["hvac", "furnace", "ac", "a/c", "a.c.", "heat pump", "air handler", "air conditioning"], "HVAC System"],
   [["water heater", "hot water", "tankless"], "Water Heater"],
   [["paint", "repaint", "exterior coat", "stain"], "Exterior Paint"],
   [["dishwasher", "refrigerator", "fridge", "washer", "dryer", "oven", "stove", "microwave", "garbage disposal"], "Appliance"],
@@ -60,14 +60,14 @@ export function matchLogToComponent(
   // 1. EXACT MATCH — log text contains a component's name
   for (const comp of existingComponents) {
     const name = comp.name.toLowerCase();
-    if (name.length > 1 && (combined.includes(name))) {
+    if (name.length > 1 && hasWholeWord(combined, name)) {
       return { componentId: comp.id, componentType: comp.category, confidence: 0.95, isNewComponent: false };
     }
   }
 
   // 2. KEYWORD MATCH
   for (const [keywords, componentType] of KEYWORD_MAP) {
-    const matchedKeyword = keywords.find((kw) => combined.includes(kw));
+    const matchedKeyword = keywords.find((kw) => hasWholeWord(combined, kw));
     if (matchedKeyword) {
       // Determine specific name for appliances
       const specificType = componentType === "Appliance" ? capitalise(matchedKeyword) : componentType;
@@ -103,6 +103,12 @@ export function matchLogToComponent(
 
   // 4. NO MATCH
   return NO_MATCH;
+}
+
+/** True when `term` appears in `text` (both lowercase) as a whole word or phrase, not inside another word. */
+function hasWholeWord(text: string, term: string): boolean {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  return new RegExp("(^|[^a-z0-9])" + escaped + "([^a-z0-9]|$)").test(text);
 }
 
 function capitalise(s: string): string {

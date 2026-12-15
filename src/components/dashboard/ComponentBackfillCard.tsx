@@ -178,6 +178,7 @@ const ComponentBackfillCard = ({ propertyId, onNavigate }: ComponentBackfillCard
         open={carouselOpen}
         onOpenChange={setCarouselOpen}
         items={backfillItems}
+        homeComponents={homeComponents}
         onNavigate={onNavigate}
       />
     </>

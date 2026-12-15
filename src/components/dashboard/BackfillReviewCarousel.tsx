@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { DateField } from "@/components/ui/date-field";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { X, Circle, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
@@ -27,6 +27,19 @@ const WARRANTY_OPTIONS = [
   { value: "25", label: "25 years" },
   { value: "lifetime", label: "Lifetime" },
 ];
+
+const SYSTEM_OPTIONS = [
+  "Roof", "HVAC System", "Water Heater", "Exterior Paint", "Appliance", "Plumbing",
+  "Electrical", "Windows", "Doors", "Flooring", "Landscaping",
+];
+const NOT_A_SYSTEM = "__not_a_system__";
+const SUGGESTED = "__suggested__";
+
+export interface BackfillComponent {
+  id: string;
+  name: string;
+  category: string;
+}
 
 export interface BackfillItem {
   logId: string;
@@ -48,6 +61,8 @@ interface BackfillReviewCarouselProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   items: BackfillItem[];
+  /** Active home components of this property, used when the user picks a different system. */
+  homeComponents?: BackfillComponent[];
   onNavigate?: (section: string) => void;
 }
 
@@ -82,7 +97,7 @@ const ProgressRing = ({ from, to }: { from: number; to: number }) => {
   );
 };
 
-const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: BackfillReviewCarouselProps) => {
+const BackfillReviewCarousel = ({ open, onOpenChange, items, homeComponents = [], onNavigate }: BackfillReviewCarouselProps) => {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -101,6 +116,10 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
   const [warrantyLength, setWarrantyLength] = useState("");
   const [warrantyProvider, setWarrantyProvider] = useState("");
   const [nextServiceDate, setNextServiceDate] = useState("");
+  // null = keep the suggested system; otherwise a SYSTEM_OPTIONS value or NOT_A_SYSTEM
+  const [chosenSystem, setChosenSystem] = useState<string | null>(null);
+  // Components created earlier in this review, so the same system is not created twice
+  const [createdComponents, setCreatedComponents] = useState<BackfillComponent[]>([]);
 
   // Calculate starting accuracy on open
   const startAccuracyRef = useRef(false);
@@ -129,6 +148,7 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
     setWarrantyLength("");
     setWarrantyProvider("");
     setNextServiceDate("");
+    setChosenSystem(null);
   };
 
   const total = items.length;
@@ -164,11 +184,44 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
     }, 250);
   }, [isLast, finishCarousel]);
 
+  // "Wrong system?" select: which option is the suggestion, and what the user chose instead
+  const suggestedName = item ? item.componentName || item.componentType || "Component" : "Component";
+  const suggestedOption = item
+    ? SYSTEM_OPTIONS.find((o) =>
+        [item.componentName, item.componentType].some((v) => v && v.toLowerCase() === o.toLowerCase()),
+      ) ?? null
+    : null;
+  const selectValue = chosenSystem ?? suggestedOption ?? SUGGESTED;
+  const notASystem = chosenSystem === NOT_A_SYSTEM;
+  const overrideSystem = chosenSystem && !notASystem ? chosenSystem : null;
+  const overrideExisting = overrideSystem
+    ? [...homeComponents, ...createdComponents].find(
+        (c) =>
+          c.name.toLowerCase() === overrideSystem.toLowerCase() ||
+          c.category.toLowerCase() === overrideSystem.toLowerCase(),
+      ) ?? null
+    : null;
+  const willCreate = overrideSystem ? !overrideExisting : !!item?.isNewComponent;
+
+  const handleSystemChange = (value: string) => {
+    // Picking the suggestion again means "no change"
+    setChosenSystem(value === SUGGESTED || value === suggestedOption ? null : value);
+  };
+
   const handleUpdate = async () => {
     if (!user || !item) return;
     setProcessing(true);
     try {
       let targetComponentId = item.componentId;
+      let createNew = item.isNewComponent || !targetComponentId;
+      let newName = item.componentName || item.componentType || "Component";
+      let newCategory = (item.componentType || item.logCategory || "general").toLowerCase();
+      if (overrideSystem) {
+        targetComponentId = overrideExisting?.id ?? null;
+        createNew = !overrideExisting;
+        newName = overrideSystem;
+        newCategory = overrideSystem.toLowerCase();
+      }
 
       // Defensive check for empty updates
       if (!item.propertyId) {
@@ -176,14 +229,14 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
         return;
       }
 
-      if (item.isNewComponent || !targetComponentId) {
+      if (createNew || !targetComponentId) {
         const { data: newComp, error } = await supabase
           .from("home_items")
           .insert({
             user_id: user.id,
             property_id: item.propertyId,
-            name: item.componentName || item.componentType || "Component",
-            category: (item.componentType || item.logCategory || "general").toLowerCase(),
+            name: newName,
+            category: newCategory,
             item_type: "home_component",
             brand: brand || null,
             install_date: item.logDate || null,
@@ -197,6 +250,7 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
           .single();
         if (error) throw error;
         targetComponentId = newComp.id;
+        setCreatedComponents((prev) => [...prev, { id: newComp.id, name: newName, category: newCategory }]);
       } else {
         const updates: Record<string, unknown> = {
           last_maintained: item.logDate || undefined,
@@ -267,6 +321,7 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
     setReviewed(0);
     setUpdatedCount(0);
     setShowCompletion(false);
+    setCreatedComponents([]);
     resetFields();
     onOpenChange(false);
   };
@@ -332,7 +387,26 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
     );
   }
 
-  const displayName = item!.componentName || item!.componentType || "Component";
+  const displayName = suggestedName;
+  const systemSelect = (
+    <Select value={selectValue} onValueChange={handleSystemChange}>
+      <SelectTrigger aria-label="System" className="font-body h-8 w-auto min-w-[9rem] max-w-full gap-2 text-sm font-medium">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {!suggestedOption && (
+          <SelectItem value={SUGGESTED} className="font-body text-sm">{displayName}</SelectItem>
+        )}
+        {SYSTEM_OPTIONS.map((o) => (
+          <SelectItem key={o} value={o} className="font-body text-sm">{o}</SelectItem>
+        ))}
+        <SelectSeparator />
+        <SelectItem value={NOT_A_SYSTEM} className="font-body text-sm">
+          Not a home system (furniture, decor, other)
+        </SelectItem>
+      </SelectContent>
+    </Select>
+  );
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -362,25 +436,25 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
 
           {/* Detected Component */}
           <div className="rounded-lg border border-border/50 bg-muted/30 p-3 mb-4">
-            <div className="flex items-center gap-2">
-              {item!.isNewComponent ? (
-                <>
-                  <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px]">NEW</Badge>
-                  <span className="font-body text-sm font-medium">{displayName}</span>
-                  <span className="font-body text-xs text-muted-foreground">(new — will be created)</span>
-                </>
+            <div className="flex flex-wrap items-center gap-2">
+              {notASystem ? (
+                <Circle className="h-2.5 w-2.5 fill-muted-foreground text-muted-foreground shrink-0" />
+              ) : willCreate ? (
+                <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px]">NEW</Badge>
               ) : (
-                <>
-                  <Circle className="h-2.5 w-2.5 fill-accent text-accent shrink-0" />
-                  <span className="font-body text-sm font-medium">{displayName}</span>
-                  {item!.existingComponentUpdatedAt && (
-                    <span className="font-body text-xs text-muted-foreground">
-                      (last updated {format(new Date(item!.existingComponentUpdatedAt), "MMM d, yyyy")})
-                    </span>
-                  )}
-                </>
+                <Circle className="h-2.5 w-2.5 fill-accent text-accent shrink-0" />
+              )}
+              {systemSelect}
+              {!notASystem && willCreate && (
+                <span className="font-body text-xs text-muted-foreground">(new — will be created)</span>
+              )}
+              {!chosenSystem && !item!.isNewComponent && item!.existingComponentUpdatedAt && (
+                <span className="font-body text-xs text-muted-foreground">
+                  (last updated {format(new Date(item!.existingComponentUpdatedAt), "MMM d, yyyy")})
+                </span>
               )}
             </div>
+            <p className="font-body text-[11px] text-muted-foreground mt-1.5">Wrong system? Change it here.</p>
           </div>
 
           {/* Pre-filled data chips */}
@@ -397,6 +471,7 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
           </div>
 
           {/* Editable fields */}
+          {!notASystem && (
           <div className="space-y-3 mb-5">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
@@ -426,6 +501,7 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
               </div>
             </div>
           </div>
+          )}
 
           {/* Bottom buttons */}
           <div className="flex gap-3">
@@ -439,10 +515,16 @@ const BackfillReviewCarousel = ({ open, onOpenChange, items, onNavigate }: Backf
             </Button>
             <Button
               className="flex-1 rounded-full bg-accent text-accent-foreground hover:bg-accent/90 font-body font-semibold"
-              onClick={handleUpdate}
+              onClick={notASystem ? handleSkip : handleUpdate}
               disabled={processing}
             >
-              {processing ? "Saving..." : item!.isNewComponent ? `✅ Create & Link` : `✅ Update ${displayName}`}
+              {processing
+                ? "Saving..."
+                : notASystem
+                  ? "Skip this item"
+                  : overrideSystem
+                    ? `✅ Update ${overrideSystem}`
+                    : item!.isNewComponent ? `✅ Create & Link` : `✅ Update ${displayName}`}
             </Button>
           </div>
 
