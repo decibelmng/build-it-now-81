@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
     }
 
     // Fetch all active templates that are due (next_due_date <= today)
-    const today = new Date().toISOString().split("T")[0];
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
     const { data: dueTemplates, error: fetchError } = await supabase
       .from("recurring_templates")
       .select("*")
